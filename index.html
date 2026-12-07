@@ -1,0 +1,1957 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Organizador de Contas a Pagar</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- SheetJS (Exportação Excel .xlsx) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- jsPDF + AutoTable (Exportação .pdf) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              200: '#a7f3d0',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .checkbox-custom {
+      appearance: none;
+      width: 1.35rem;
+      height: 1.35rem;
+      border: 2px solid #cbd5e1;
+      border-radius: 0.45rem;
+      background-color: #fff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease-in-out;
+    }
+    .checkbox-custom:hover:not(:disabled) {
+      border-color: #059669;
+    }
+    .checkbox-custom:checked {
+      background-color: #059669;
+      border-color: #059669;
+    }
+    .checkbox-custom:checked::after {
+      content: '\f00c';
+      font-family: 'Font Awesome 6 Free';
+      font-weight: 900;
+      color: white;
+      font-size: 0.75rem;
+    }
+    .checkbox-custom:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Brand & Title -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center shadow-inner">
+              <i class="fa-solid fa-wallet text-white text-lg"></i>
+            </div>
+            <div>
+              <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                Contas a Pagar
+                <span id="header-month-status-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  Aberto
+                </span>
+              </h1>
+              <p class="text-xs text-slate-400">Controle mensal inteligente &bull; Moeda BRL (R$)</p>
+            </div>
+          </div>
+
+          <button onclick="openSheetsModal()" class="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-medium transition">
+            <i class="fa-solid fa-table"></i>
+            <span>Sheets</span>
+          </button>
+        </div>
+
+        <!-- Month Selector & Lifecycle Actions -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center bg-slate-800 border border-slate-700 rounded-xl p-1">
+            <button onclick="navigateMonth(-1)" title="Mês anterior" class="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-700/70 transition">
+              <i class="fa-solid fa-chevron-left text-xs"></i>
+            </button>
+            <select id="month-selector" onchange="handleMonthChange(this.value)" class="bg-transparent text-white text-sm font-semibold px-3 py-1.5 focus:outline-none cursor-pointer">
+            </select>
+            <button onclick="navigateMonth(1)" title="Próximo mês" class="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-700/70 transition">
+              <i class="fa-solid fa-chevron-right text-xs"></i>
+            </button>
+          </div>
+
+          <button onclick="openNewMonthModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            <i class="fa-solid fa-calendar-plus"></i>
+            <span>Novo Mês</span>
+          </button>
+
+          <button id="btn-toggle-close-month" onclick="toggleCloseMonth()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs sm:text-sm font-medium transition">
+            <i class="fa-solid fa-lock"></i>
+            <span>Fechar Mês</span>
+          </button>
+
+          <button onclick="openSheetsModal()" class="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/60 text-xs sm:text-sm font-medium transition">
+            <i class="fa-brands fa-google-drive"></i>
+            <span>Config. Sheets</span>
+            <span id="sheets-sync-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          </button>
+
+          <button id="btn-header-sync" onclick="syncCurrentMonthToSheets(false)" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            <i id="header-sync-icon" class="fa-solid fa-cloud-arrow-up"></i>
+            <span id="header-sync-text">Sincronizar Sheets</span>
+          </button>
+
+          <!-- Export Dropdown -->
+          <div class="relative" id="export-dropdown-wrapper">
+            <button onclick="toggleExportMenu()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 text-xs sm:text-sm font-medium transition">
+              <i class="fa-solid fa-file-export text-brand-400"></i>
+              <span>Exportar</span>
+              <i class="fa-solid fa-caret-down text-xs text-slate-400 ml-0.5"></i>
+            </button>
+            <div id="export-menu" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-40 text-slate-700">
+              <div class="px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Exportar Mês Atual
+              </div>
+              <button onclick="exportToExcel(false)" class="w-full px-4 py-2.5 text-left text-sm hover:bg-slate-50 flex items-center gap-3 transition">
+                <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <i class="fa-solid fa-file-excel"></i>
+                </span>
+                <div>
+                  <div class="font-semibold text-slate-800">Planilha Excel (.xlsx)</div>
+                  <div class="text-[11px] text-slate-500">Contas + Streaming em abas</div>
+                </div>
+              </button>
+              <button onclick="exportToPDF()" class="w-full px-4 py-2.5 text-left text-sm hover:bg-slate-50 flex items-center gap-3 transition">
+                <span class="w-7 h-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center">
+                  <i class="fa-solid fa-file-pdf"></i>
+                </span>
+                <div>
+                  <div class="font-semibold text-slate-800">Relatório PDF (.pdf)</div>
+                  <div class="text-[11px] text-slate-500">Layout executivo pronto</div>
+                </div>
+              </button>
+              <button onclick="exportToTXT()" class="w-full px-4 py-2.5 text-left text-sm hover:bg-slate-50 flex items-center gap-3 transition">
+                <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+                  <i class="fa-solid fa-file-lines"></i>
+                </span>
+                <div>
+                  <div class="font-semibold text-slate-800">Texto Simples (.txt)</div>
+                  <div class="text-[11px] text-slate-500">Resumo estruturado</div>
+                </div>
+              </button>
+              <div class="border-t border-slate-100 my-1"></div>
+              <button onclick="exportToExcel(true)" class="w-full px-4 py-2 text-left text-xs font-medium text-brand-700 hover:bg-brand-50 flex items-center gap-2 transition">
+                <i class="fa-solid fa-layer-group"></i>
+                <span>Exportar Histórico Completo (.xlsx)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Closed Month Banner -->
+  <div id="closed-month-banner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-amber-900 text-sm">
+      <div class="flex items-center gap-2.5">
+        <i class="fa-solid fa-lock text-amber-600"></i>
+        <span>
+          <strong>Este mês está fechado.</strong> Os valores e pagamentos estão congelados como histórico consolidado.
+        </span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="toggleCloseMonth()" class="px-3 py-1 rounded-lg bg-amber-200/70 hover:bg-amber-200 text-amber-900 font-semibold text-xs transition">
+          Reabrir para editar
+        </button>
+        <button onclick="openNewMonthModal()" class="px-3 py-1 rounded-lg bg-amber-800 hover:bg-amber-900 text-white font-semibold text-xs transition">
+          Criar Próximo Mês
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- KPI Cards Grid -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Previsto</span>
+          <span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
+            <i class="fa-solid fa-receipt text-sm"></i>
+          </span>
+        </div>
+        <div id="kpi-total-previsto" class="text-2xl font-extrabold text-slate-900">R$ 0,00</div>
+        <div id="kpi-contas-count" class="text-xs text-slate-500 mt-1">0 contas ativas no mês</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Total Pago</span>
+          <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <i class="fa-solid fa-circle-check text-sm"></i>
+          </span>
+        </div>
+        <div id="kpi-total-pago" class="text-2xl font-extrabold text-emerald-600">R$ 0,00</div>
+        <div id="kpi-pagas-count" class="text-xs text-slate-500 mt-1">0 contas liquidadas</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-amber-700">Falta Pagar</span>
+          <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <i class="fa-solid fa-hourglass-half text-sm"></i>
+          </span>
+        </div>
+        <div id="kpi-falta-pagar" class="text-2xl font-extrabold text-amber-600">R$ 0,00</div>
+        <div id="kpi-pendentes-count" class="text-xs text-slate-500 mt-1">0 contas pendentes</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Progresso</span>
+            <span id="kpi-progresso-pct" class="text-sm font-extrabold text-brand-600">0%</span>
+          </div>
+          <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden mt-2">
+            <div id="kpi-progresso-bar" class="bg-brand-600 h-3 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-slate-500 mt-3 pt-2 border-t border-slate-100">
+          <span>Streaming no cartão:</span>
+          <span id="kpi-streaming-mini" class="font-semibold text-indigo-600">R$ 0,00/mês</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Regular Bills Section -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-file-invoice-dollar text-brand-600"></i>
+            Contas a Pagar do Mês
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Clique diretamente nos valores para editar rápido ou marque o checkbox ao pagar.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative flex-1 sm:flex-initial">
+            <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="filter-search" oninput="renderApp()" placeholder="Buscar conta..." class="w-full sm:w-44 pl-8 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+          </div>
+
+          <select id="filter-status" onchange="renderApp()" class="px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+            <option value="all">Status: Todas</option>
+            <option value="pending">Pendentes</option>
+            <option value="paid">Pagas</option>
+          </select>
+
+          <select id="filter-category" onchange="renderApp()" class="px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+            <option value="all">Categoria: Todas</option>
+          </select>
+
+          <button id="btn-add-bill" onclick="openBillModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            <i class="fa-solid fa-plus"></i>
+            <span>Nova Conta</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <th class="py-3.5 pl-4 pr-2 w-12 text-center">Pago</th>
+              <th class="py-3.5 px-3 w-20">Venc.</th>
+              <th class="py-3.5 px-3">Conta / Descrição</th>
+              <th class="py-3.5 px-3 hidden md:table-cell">Categoria</th>
+              <th class="py-3.5 px-3 text-right">Previsto (R$)</th>
+              <th class="py-3.5 px-3 text-right">Valor Pago (R$)</th>
+              <th class="py-3.5 px-3 text-center">Status</th>
+              <th class="py-3.5 pl-2 pr-4 text-right w-24">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="bills-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+          <tfoot class="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-800 text-sm">
+            <tr>
+              <td colspan="4" class="py-3.5 px-4 text-right text-xs uppercase tracking-wider text-slate-500">
+                Totais Consolidados (Exclui itens compostos no aluguel):
+              </td>
+              <td id="table-foot-previsto" class="py-3.5 px-3 text-right font-extrabold text-slate-900">R$ 0,00</td>
+              <td id="table-foot-pago" class="py-3.5 px-3 text-right font-extrabold text-emerald-600">R$ 0,00</td>
+              <td colspan="2" class="py-3.5 px-4"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- Streaming & Subscriptions Section -->
+    <section class="bg-white rounded-2xl border border-indigo-200/80 shadow-sm overflow-hidden">
+      <div class="p-4 sm:p-5 bg-gradient-to-r from-indigo-950 via-slate-900 to-slate-900 text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center">
+              <i class="fa-solid fa-tv"></i>
+            </span>
+            <h2 class="text-base sm:text-lg font-bold text-white">
+              Planos de Streaming & Assinaturas (No Cartão)
+            </h2>
+          </div>
+          <p class="text-xs text-slate-300 mt-1">
+            Monitoramento separado para saber exatamente quanto você investe em streaming — <strong>não soma em duplicidade</strong> com as faturas dos cartões acima.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-xl px-3.5 py-2">
+            <div class="text-[10px] uppercase tracking-wider text-indigo-200 font-semibold">Investimento Mensal</div>
+            <div id="streaming-total-mensal" class="text-base sm:text-lg font-extrabold text-white">R$ 0,00</div>
+          </div>
+          <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-xl px-3.5 py-2">
+            <div class="text-[10px] uppercase tracking-wider text-indigo-200 font-semibold">Projeção Anual (12x)</div>
+            <div id="streaming-total-anual" class="text-base sm:text-lg font-extrabold text-emerald-300">R$ 0,00</div>
+          </div>
+          <button id="btn-add-streaming" onclick="openStreamingModal()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            <i class="fa-solid fa-plus"></i>
+            <span>Novo Streaming</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-4 sm:p-5">
+        <div id="streaming-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+        <div class="mt-4 pt-3.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-chart-pie text-indigo-500"></i>
+            <span id="streaming-card-share-text">Representatividade nas faturas dos cartões: 0%</span>
+          </div>
+          <div id="streaming-by-card-breakdown" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 px-4 sm:px-6 lg:px-8 text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div>
+        Organizador de Contas a Pagar &bull; Dados salvos localmente no navegador e sincronizáveis com Google Sheets.
+      </div>
+      <div class="flex items-center gap-4">
+        <button onclick="resetToDefaultTemplate()" class="text-slate-400 hover:text-rose-600 transition">
+          Restaurar modelo inicial
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL 1: ADD / EDIT REGULAR BILL -->
+  <div id="modal-bill" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-fadeIn">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="modal-bill-title" class="text-base font-bold text-slate-900">Nova Conta</h3>
+        <button onclick="closeModal('modal-bill')" class="text-slate-400 hover:text-slate-600 p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form id="form-bill" onsubmit="saveBillForm(event)" class="p-6 space-y-4">
+        <input type="hidden" id="bill-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nome da Conta *</label>
+          <input type="text" id="bill-name" required placeholder="Ex.: Escola de Lara, Coelba, Cartão Visa..." class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Categoria *</label>
+            <input type="text" id="bill-category" list="category-suggestions" required placeholder="Ex.: Moradia, Impostos..." class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+            <datalist id="category-suggestions">
+              <option value="Moradia"></option>
+              <option value="Moradia / Utilidades"></option>
+              <option value="Educação / Família"></option>
+              <option value="Família"></option>
+              <option value="Cartões de Crédito"></option>
+              <option value="Impostos"></option>
+              <option value="Telefonia & Internet"></option>
+              <option value="Saúde"></option>
+              <option value="Transporte"></option>
+            </datalist>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Dia do Vencimento (1 a 31)</label>
+            <input type="number" id="bill-due-day" min="1" max="31" placeholder="Deixe vazio se eventual" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tipo / Regra de Cálculo</label>
+            <select id="bill-rule" onchange="handleBillRuleChange()" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+              <option value="mensal">Mensal (Valor integral)</option>
+              <option value="split50">Rateio 50% (Calcula metade automático)</option>
+              <option value="composto_aluguel">Composto no Aluguel (Não duplica soma)</option>
+              <option value="eventual">Eventual (Não ocorre todo mês)</option>
+            </select>
+          </div>
+          <div id="bill-full-amount-wrapper" class="hidden">
+            <label class="block text-xs font-semibold text-indigo-700 mb-1">Valor Total do Boleto (100%)</label>
+            <input type="number" step="0.01" min="0" id="bill-full-amount" oninput="autoCalcSplit50()" placeholder="0,00" class="w-full px-3.5 py-2.5 text-sm border border-indigo-300 bg-indigo-50/40 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+          </div>
+          <div id="bill-expected-wrapper">
+            <label id="bill-expected-label" class="block text-xs font-semibold text-slate-700 mb-1">Valor Previsto (R$)</label>
+            <input type="number" step="0.01" min="0" id="bill-expected" placeholder="0,00" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Valor Efetivamente Pago (R$)</label>
+            <input type="number" step="0.01" min="0" id="bill-paid-amount" placeholder="0,00" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+          </div>
+          <div class="pt-4">
+            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+              <input type="checkbox" id="bill-is-paid" class="checkbox-custom" />
+              <span class="text-sm font-semibold text-slate-800">Conta já está paga</span>
+            </label>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Observações</label>
+          <input type="text" id="bill-notes" placeholder="Ex.: Incluso no boleto do aluguel, Pagar 50%..." class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+        </div>
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-bill')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition">Salvar Conta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: ADD / EDIT STREAMING -->
+  <div id="modal-streaming" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="modal-streaming-title" class="text-base font-bold">Novo Plano de Streaming</h3>
+        <button onclick="closeModal('modal-streaming')" class="text-slate-400 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form id="form-streaming" onsubmit="saveStreamingForm(event)" class="p-6 space-y-4">
+        <input type="hidden" id="streaming-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nome do Serviço *</label>
+          <input type="text" id="streaming-name" required placeholder="Ex.: Spotify, Netflix, Premiere..." class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Cartão Utilizado</label>
+            <input type="text" id="streaming-card" list="card-suggestions" placeholder="Ex.: Visa, Master..." class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+            <datalist id="card-suggestions">
+              <option value="Visa"></option>
+              <option value="Master"></option>
+              <option value="Amazon"></option>
+              <option value="Mercado Pago"></option>
+            </datalist>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Valor Mensal (R$) *</label>
+            <input type="number" step="0.01" min="0" id="streaming-amount" required placeholder="0,00" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+          </div>
+        </div>
+        <div>
+          <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+            <input type="checkbox" id="streaming-active" checked class="checkbox-custom" />
+            <span class="text-sm font-semibold text-slate-800">Assinatura ativa neste mês</span>
+          </label>
+        </div>
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-streaming')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">Salvar Assinatura</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: CREATE NEW MONTH -->
+  <div id="modal-new-month" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 bg-brand-700 text-white flex items-center justify-between">
+        <h3 class="text-base font-bold flex items-center gap-2">
+          <i class="fa-solid fa-calendar-plus"></i>
+          Criar Novo Mês
+        </h3>
+        <button onclick="closeModal('modal-new-month')" class="text-brand-200 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form onsubmit="createNewMonth(event)" class="p-6 space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mês</label>
+            <select id="new-month-name" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-brand-500">
+              <option value="01">Janeiro</option>
+              <option value="02">Fevereiro</option>
+              <option value="03">Março</option>
+              <option value="04">Abril</option>
+              <option value="05">Maio</option>
+              <option value="06">Junho</option>
+              <option value="07">Julho</option>
+              <option value="08">Agosto</option>
+              <option value="09">Setembro</option>
+              <option value="10">Outubro</option>
+              <option value="11">Novembro</option>
+              <option value="12">Dezembro</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Ano</label>
+            <input type="number" id="new-month-year" min="2024" max="2040" value="2027" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-brand-500" />
+          </div>
+        </div>
+        <div class="space-y-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 text-xs text-slate-700">
+          <label class="flex items-start gap-2.5 cursor-pointer">
+            <input type="checkbox" id="new-month-keep-values" checked class="checkbox-custom mt-0.5" />
+            <span>
+              <strong>Manter valores previstos do mês atual</strong>
+              <span class="block text-slate-500">Desmarca apenas o status "Pago" para você iniciar o novo ciclo.</span>
+            </span>
+          </label>
+          <label class="flex items-start gap-2.5 cursor-pointer pt-1">
+            <input type="checkbox" id="new-month-close-previous" checked class="checkbox-custom mt-0.5" />
+            <span>
+              <strong>Fechar o mês atual automaticamente</strong>
+              <span class="block text-slate-500">Congela o histórico do mês anterior e sincroniza com o Google Sheets (se ativo).</span>
+            </span>
+          </label>
+        </div>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-new-month')" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition">Gerar Planilha do Mês</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 4: GOOGLE SHEETS CONNECTION & SYNC -->
+  <div id="modal-sheets" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-6 py-4 bg-emerald-900 text-white flex items-center justify-between">
+        <h3 class="text-base font-bold flex items-center gap-2">
+          <i class="fa-solid fa-table"></i>
+          Conexão com Google Sheets
+        </h3>
+        <button onclick="closeModal('modal-sheets')" class="text-emerald-200 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5 text-sm">
+        <!-- Linked Spreadsheet URL (Saved locally per user) -->
+        <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-4 space-y-2.5">
+          <div class="text-xs font-bold uppercase tracking-wider text-emerald-800">Link da Sua Planilha Google Sheets (Opcional)</div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="url" id="sheets-spreadsheet-url" placeholder="https://docs.google.com/spreadsheets/d/.../edit" class="flex-1 px-3.5 py-2 text-xs bg-white border border-emerald-300 rounded-xl focus:outline-none focus:border-emerald-600" />
+            <button onclick="saveSpreadsheetUrl()" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition">
+              Salvar
+            </button>
+            <a id="sheets-open-link" href="https://docs.google.com/spreadsheets" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition shrink-0">
+              <span>Abrir</span>
+              <i class="fa-solid fa-arrow-up-right-from-square"></i>
+            </a>
+          </div>
+        </div>
+
+        <!-- Webhook / Apps Script Automatic Sync -->
+        <div class="space-y-2">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+            URL do Web App (Google Apps Script) — Fica salva apenas no seu navegador
+          </label>
+          <p class="text-xs text-slate-500">
+            Cole abaixo a URL de implantação (<code>/exec</code>) do seu <strong>Google Apps Script</strong>. Ela é armazenada localmente no seu dispositivo por segurança e não fica exposta no código público.
+          </p>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="url" id="sheets-webhook-url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-600" />
+            <button onclick="saveWebhookUrl()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">
+              Salvar Link
+            </button>
+            <button onclick="testSheetsConnection()" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-plug-circle-check"></i>
+              <span>Testar (GET)</span>
+            </button>
+            <button onclick="syncCurrentMonthToSheets(false)" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-rotate"></i>
+              <span>Sincronizar</span>
+            </button>
+          </div>
+          <div id="sheets-connection-feedback" class="hidden text-xs p-3 rounded-xl border"></div>
+        </div>
+
+        <!-- Copyable Google Apps Script Code -->
+        <div class="bg-slate-900 rounded-xl p-4 text-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-emerald-400">
+              <i class="fa-solid fa-code mr-1"></i> Código para Extensões &rarr; Apps Script na sua planilha
+            </span>
+            <button onclick="copyAppsScriptCode()" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-white border border-slate-700 transition">
+              <i class="fa-regular fa-copy mr-1"></i> Copiar Código
+            </button>
+          </div>
+          <pre id="apps-script-code" class="text-[11px] leading-relaxed overflow-x-auto text-slate-300 font-mono bg-slate-950 p-3 rounded-lg border border-slate-800">function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheets = ss.getSheets().map(function(s) { return s.getName(); });
+  return ContentService.createTextOutput(JSON.stringify({
+    status: "ok",
+    spreadsheetName: ss.getName(),
+    sheets: sheets
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var payload = JSON.parse(e.postData.contents);
+  var monthName = payload.month || payload.monthLabel || "Mês Atual";
+  var bills = payload.bills || [];
+  var streamings = payload.streamings || [];
+  var isClosed = Boolean(payload.closed);
+
+  var sheet = ss.getSheetByName(monthName) || ss.insertSheet(monthName);
+  sheet.clear();
+
+  sheet.appendRow([
+    "MÊS: " + monthName.toUpperCase(),
+    "STATUS: " + (isClosed ? "FECHADO" : "ABERTO"),
+    "ATUALIZADO EM: " + Utilities.formatDate(new Date(), "America/Bahia", "dd/MM/yyyy HH:mm")
+  ]);
+
+  sheet.appendRow([]);
+  sheet.appendRow(["Pago?", "Dia Venc.", "Conta", "Categoria", "Regra", "Valor Integral (R$)", "Valor Efetivo (R$)"]);
+
+  bills.forEach(function(b) {
+    sheet.appendRow([
+      (b.isPaid || b.paid) ? "Sim" : "Não",
+      b.dueDay || "-",
+      b.name || "",
+      b.category || "",
+      b.rule || "mensal",
+      Number(b.fullAmount || b.expected || 0),
+      Number(b.effectiveAmount || b.expected || 0)
+    ]);
+  });
+
+  sheet.appendRow([]);
+  sheet.appendRow(["Ativo?", "Dia Cobrança", "Serviço Streaming", "Cartão Utilizado", "Valor Mensal (R$)", "Projeção Anual (R$)"]);
+
+  streamings.forEach(function(s) {
+    sheet.appendRow([
+      s.active ? "Ativo" : "Pausado",
+      s.dueDay || "-",
+      s.name || "",
+      s.card || "",
+      Number(s.amount || 0),
+      Number(s.active ? (s.amount || 0) * 12 : 0)
+    ]);
+  });
+
+  sheet.setTabColor(isClosed ? "#9E9E9E" : "#156A54");
+
+  return ContentService.createTextOutput(JSON.stringify({
+    status: "ok",
+    message: "Planilha sincronizada para " + monthName
+  })).setMimeType(ContentService.MimeType.JSON);
+}</pre>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <button onclick="copySheetTSV()" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center gap-1.5">
+          <i class="fa-solid fa-clipboard"></i>
+          <span>Copiar tabela deste mês para colar direto no Sheets (Ctrl+V)</span>
+        </button>
+        <button onclick="closeModal('modal-sheets')" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold transition">
+          Fechar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: CONFIRMATION DIALOG -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 p-6 space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+          <h4 id="confirm-title" class="text-base font-bold text-slate-900">Confirmar ação</h4>
+          <p id="confirm-message" class="text-xs text-slate-500 mt-0.5">Tem certeza que deseja continuar?</p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="closeModal('modal-confirm')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">Cancelar</button>
+        <button id="confirm-yes-btn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'organizador_contas_app_v1';
+    const DEFAULT_SHEET_URL = '';
+    const DEFAULT_WEBHOOK_URL = '';
+
+    const MONTH_NAMES_PT = {
+      '01': 'Janeiro', '02': 'Fevereiro', '03': 'Março', '04': 'Abril',
+      '05': 'Maio', '06': 'Junho', '07': 'Julho', '08': 'Agosto',
+      '09': 'Setembro', '10': 'Outubro', '11': 'Novembro', '12': 'Dezembro'
+    };
+
+    function generateId() {
+      return 'id_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
+    }
+
+    function createInitialTemplateData() {
+      return {
+        activeMonthKey: '2026-12',
+        sheetsUrl: DEFAULT_SHEET_URL,
+        webhookUrl: DEFAULT_WEBHOOK_URL,
+        months: {
+          '2026-12': {
+            key: '2026-12',
+            label: 'Dezembro 2026',
+            closed: false,
+            closedAt: null,
+            bills: [
+              { id: generateId(), name: 'Condomínio (no aluguel)', category: 'Moradia', dueDay: 1, rule: 'composto_aluguel', fullAmount: 0, expected: 0, paidAmount: 0, isPaid: false, notes: 'Incluso no boleto do aluguel' },
+              { id: generateId(), name: 'IPTU (no aluguel)', category: 'Moradia', dueDay: 1, rule: 'composto_aluguel', fullAmount: 0, expected: 0, paidAmount: 0, isPaid: false, notes: 'Incluso no boleto do aluguel' },
+              { id: generateId(), name: 'Escola de Lara', category: 'Educação / Família', dueDay: 5, rule: 'mensal', fullAmount: 0, expected: 0, paidAmount: 0, isPaid: false, notes: 'Mensalidade escolar' },
+              { id: generateId(), name: 'Condomínio da mãe (50%)', category: 'Família', dueDay: 5, rule: 'split50', fullAmount: 0, expected: 0, paidAmount: 0, isPaid: false, notes: 'Pagar metade (50%) do valor total' },
+              { id: generateId(), name: 'Cartão Mercado Pago', category: 'Cartões de Crédito', dueDay: 7, rule: 'mensal', fullAmount: 0, expected: 0, paidAmount: 0, isPaid: false, notes: '' },
+              { id: generateId(), name: 'Coelba', category: 'Moradia / Utilidades', dueDay: 11, rule: 'mensal', fullAmount: 0, expected: 0, paidAmount: 0, isPaid: false, notes: 'Energia elétrica' },
+              { id: generateId(), name: 'Cartão Visa', category: 'Cartões de Crédito', dueDay: 11, rule: 'mensal', fullAmount: 0, expected: 0, paidAmount: 0, isPaid: false, notes: '' },
+              { id: generateId(), name: 'Cartão Master', category: 'Cartões de Crédito', dueDay: 11, rule: 'mensal', fullAmount: 0, expected: 0, paidAmount: 0, isPaid: false, notes: '' },
+              { id: generateId(), name: 'MEI (DAS)', category: 'Impostos', dueDay: 20, rule: 'mensal', fullAmount: 0, expected: 0, paidAmount: 0, isPaid: false, notes: 'Guia mensal MEI' },
+              { id: generateId(), name: 'IR', category: 'Impostos', dueDay: 30, rule: 'mensal', fullAmount: 0, expected: 0, paidAmount: 0, isPaid: false, notes: 'Imposto de Renda' },
+              { id: generateId(), name: 'Cartão Amazon', category: 'Cartões de Crédito', dueDay: null, rule: 'mensal', fullAmount: 0, expected: 0, paidAmount: 0, isPaid: false, notes: 'Definir dia de vencimento' },
+              { id: generateId(), name: 'Claro (Internet)', category: 'Telefonia & Internet', dueDay: null, rule: 'mensal', fullAmount: 0, expected: 0, paidAmount: 0, isPaid: false, notes: 'Definir dia de vencimento' },
+              { id: generateId(), name: 'Gás de cozinha', category: 'Moradia / Utilidades', dueDay: null, rule: 'eventual', fullAmount: 0, expected: 0, paidAmount: 0, isPaid: false, notes: 'Não ocorre todo mês' }
+            ],
+            streamings: [
+              { id: generateId(), name: 'Spotify', card: 'Master', amount: 0, active: true },
+              { id: generateId(), name: 'Amazon Prime', card: 'Amazon', amount: 0, active: true },
+              { id: generateId(), name: 'Mely Plus (Mercado Livre + Disney+)', card: 'Mercado Pago', amount: 0, active: true },
+              { id: generateId(), name: 'Paramount+', card: 'Visa', amount: 0, active: true },
+              { id: generateId(), name: 'SporTV', card: 'Visa', amount: 0, active: true },
+              { id: generateId(), name: 'Premiere', card: 'Visa', amount: 0, active: true }
+            ]
+          }
+        }
+      };
+    }
+
+    let appState = loadState();
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.months && Object.keys(parsed.months).length > 0) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.error('Erro ao carregar dados:', e);
+      }
+      return createInitialTemplateData();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.error('Erro ao salvar dados:', e);
+      }
+    }
+
+    function getCurrentMonth() {
+      return appState.months[appState.activeMonthKey];
+    }
+
+    function formatBRL(value) {
+      const num = Number(value) || 0;
+      return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function getBillStatusInfo(bill, monthKey) {
+      if (bill.isPaid) {
+        return { label: 'Pago', badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200', icon: 'fa-circle-check' };
+      }
+      if (bill.rule === 'eventual' && (!bill.expected || Number(bill.expected) === 0)) {
+        return { label: 'Não se aplica este mês', badgeClass: 'bg-slate-100 text-slate-600 border-slate-200', icon: 'fa-minus' };
+      }
+      if (!bill.dueDay) {
+        return { label: 'Venc. a definir', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', icon: 'fa-calendar-question' };
+      }
+
+      const [yearStr, monthStr] = monthKey.split('-');
+      const dueDate = new Date(Number(yearStr), Number(monthStr) - 1, Number(bill.dueDay));
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      if (dueDate.getTime() === today.getTime()) {
+        return { label: 'Vence Hoje', badgeClass: 'bg-amber-100 text-amber-800 border-amber-300 animate-pulse', icon: 'fa-bell' };
+      }
+      if (dueDate < today) {
+        return { label: 'Atrasado', badgeClass: 'bg-rose-100 text-rose-800 border-rose-200', icon: 'fa-circle-exclamation' };
+      }
+      return { label: 'A Vencer', badgeClass: 'bg-sky-50 text-sky-700 border-sky-200', icon: 'fa-clock' };
+    }
+
+    function getRuleBadge(rule) {
+      switch (rule) {
+        case 'split50':
+          return '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-purple-100 text-purple-800">Rateio 50%</span>';
+        case 'composto_aluguel':
+          return '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-200 text-slate-700">No Aluguel</span>';
+        case 'eventual':
+          return '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-100 text-amber-800">Eventual</span>';
+        default:
+          return '';
+      }
+    }
+
+    function renderApp() {
+      const month = getCurrentMonth();
+      if (!month) return;
+
+      renderMonthSelector();
+      renderClosedBanner(month);
+      populateCategoryFilter(month);
+      renderBillsTable(month);
+      renderStreamingSection(month);
+      updateKPIs(month);
+      updateSheetsStatusDot();
+    }
+
+    function updateSheetsStatusDot() {
+      const dot = document.getElementById('sheets-sync-dot');
+      if (!dot) return;
+      dot.className = appState.webhookUrl
+        ? 'w-2 h-2 rounded-full bg-emerald-400'
+        : 'w-2 h-2 rounded-full bg-amber-400';
+    }
+
+    function renderMonthSelector() {
+      const selector = document.getElementById('month-selector');
+      const keys = Object.keys(appState.months).sort();
+      selector.innerHTML = keys.map(k => {
+        const m = appState.months[k];
+        const statusIcon = m.closed ? '🔒 ' : '';
+        return `<option value="${k}" ${k === appState.activeMonthKey ? 'selected' : ''} class="bg-slate-900 text-white">${statusIcon}${m.label}</option>`;
+      }).join('');
+    }
+
+    function renderClosedBanner(month) {
+      const badge = document.getElementById('header-month-status-badge');
+      const banner = document.getElementById('closed-month-banner');
+      const btnClose = document.getElementById('btn-toggle-close-month');
+      const btnAddBill = document.getElementById('btn-add-bill');
+      const btnAddStreaming = document.getElementById('btn-add-streaming');
+
+      if (month.closed) {
+        badge.textContent = 'Fechado';
+        badge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30';
+        banner.classList.remove('hidden');
+        btnClose.innerHTML = '<i class="fa-solid fa-lock-open"></i><span>Reabrir Mês</span>';
+        btnAddBill.disabled = true;
+        btnAddBill.classList.add('opacity-50', 'cursor-not-allowed');
+        btnAddStreaming.disabled = true;
+        btnAddStreaming.classList.add('opacity-50', 'cursor-not-allowed');
+      } else {
+        badge.textContent = 'Aberto';
+        badge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        banner.classList.add('hidden');
+        btnClose.innerHTML = '<i class="fa-solid fa-lock"></i><span>Fechar Mês</span>';
+        btnAddBill.disabled = false;
+        btnAddBill.classList.remove('opacity-50', 'cursor-not-allowed');
+        btnAddStreaming.disabled = false;
+        btnAddStreaming.classList.remove('opacity-50', 'cursor-not-allowed');
+      }
+    }
+
+    function populateCategoryFilter(month) {
+      const select = document.getElementById('filter-category');
+      const currentVal = select.value;
+      const categories = [...new Set(month.bills.map(b => b.category))].sort();
+      select.innerHTML = '<option value="all">Categoria: Todas</option>' +
+        categories.map(c => `<option value="${c}" ${c === currentVal ? 'selected' : ''}>${c}</option>`).join('');
+    }
+
+    function renderBillsTable(month) {
+      const tbody = document.getElementById('bills-table-body');
+      const search = document.getElementById('filter-search').value.trim().toLowerCase();
+      const statusFilter = document.getElementById('filter-status').value;
+      const categoryFilter = document.getElementById('filter-category').value;
+
+      const sortedBills = [...month.bills].sort((a, b) => {
+        const dayA = a.dueDay ? Number(a.dueDay) : 99;
+        const dayB = b.dueDay ? Number(b.dueDay) : 99;
+        if (dayA !== dayB) return dayA - dayB;
+        return a.name.localeCompare(b.name);
+      });
+
+      const filtered = sortedBills.filter(b => {
+        if (search && !b.name.toLowerCase().includes(search) && !(b.notes || '').toLowerCase().includes(search)) return false;
+        if (statusFilter === 'paid' && !b.isPaid) return false;
+        if (statusFilter === 'pending' && b.isPaid) return false;
+        if (categoryFilter !== 'all' && b.category !== categoryFilter) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="py-10 text-center text-slate-400 text-sm">
+              <i class="fa-regular fa-folder-open text-2xl mb-2 block"></i>
+              Nenhuma conta encontrada com os filtros atuais.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(bill => {
+        const status = getBillStatusInfo(bill, month.key);
+        const rowBg = bill.isPaid ? 'bg-emerald-50/30' : 'hover:bg-slate-50/90';
+        const nameStyle = bill.isPaid ? 'line-through text-slate-400' : 'text-slate-900 font-semibold';
+        const dueDisplay = bill.dueDay
+          ? `<span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-100 text-slate-800 font-bold text-xs">Dia ${String(bill.dueDay).padStart(2, '0')}</span>`
+          : `<span class="inline-flex items-center px-2 py-1 rounded-md bg-slate-100 text-slate-500 text-[11px] font-medium">${bill.rule === 'eventual' ? 'Eventual' : 'A definir'}</span>`;
+
+        const splitNote = bill.rule === 'split50'
+          ? `<div class="text-[11px] text-purple-700 font-medium mt-0.5">Total boleto: ${formatBRL(bill.fullAmount || 0)} &rarr; Sua parte (50%): ${formatBRL(bill.expected)}</div>`
+          : '';
+
+        return `
+          <tr class="${rowBg} transition">
+            <td class="py-3 pl-4 pr-2 text-center">
+              <input type="checkbox"
+                ${bill.isPaid ? 'checked' : ''}
+                ${month.closed ? 'disabled' : ''}
+                onchange="toggleBillPaid('${bill.id}', this.checked)"
+                class="checkbox-custom"
+                title="Marcar como pago" />
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">${dueDisplay}</td>
+            <td class="py-3 px-3">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="${nameStyle}">${bill.name}</span>
+                ${getRuleBadge(bill.rule)}
+              </div>
+              ${splitNote}
+              ${bill.notes ? `<div class="text-xs text-slate-400 mt-0.5">${bill.notes}</div>` : ''}
+            </td>
+            <td class="py-3 px-3 hidden md:table-cell">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700">${bill.category}</span>
+            </td>
+            <td class="py-3 px-3 text-right whitespace-nowrap">
+              <input type="number" step="0.01" min="0"
+                value="${Number(bill.expected || 0).toFixed(2)}"
+                ${month.closed ? 'disabled' : ''}
+                onchange="inlineUpdateBillAmount('${bill.id}', 'expected', this.value)"
+                class="w-28 text-right px-2.5 py-1.5 text-sm font-semibold text-slate-800 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-brand-500 rounded-lg focus:outline-none transition" />
+            </td>
+            <td class="py-3 px-3 text-right whitespace-nowrap">
+              <input type="number" step="0.01" min="0"
+                value="${Number(bill.paidAmount || 0).toFixed(2)}"
+                ${month.closed ? 'disabled' : ''}
+                onchange="inlineUpdateBillAmount('${bill.id}', 'paidAmount', this.value)"
+                class="w-28 text-right px-2.5 py-1.5 text-sm font-semibold ${bill.isPaid ? 'text-emerald-700' : 'text-slate-500'} bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-brand-500 rounded-lg focus:outline-none transition" />
+            </td>
+            <td class="py-3 px-3 text-center whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${status.badgeClass}">
+                <i class="fa-solid ${status.icon} text-[10px]"></i>
+                ${status.label}
+              </span>
+            </td>
+            <td class="py-3 pl-2 pr-4 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1">
+                <button onclick="openBillModal('${bill.id}')" ${month.closed ? 'disabled' : ''} title="Editar detalhes" class="p-2 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition disabled:opacity-40">
+                  <i class="fa-solid fa-pen-to-square"></i>
+                </button>
+                <button onclick="confirmDeleteBill('${bill.id}')" ${month.closed ? 'disabled' : ''} title="Excluir conta" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition disabled:opacity-40">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderStreamingSection(month) {
+      const grid = document.getElementById('streaming-grid');
+      if (month.streamings.length === 0) {
+        grid.innerHTML = `<div class="col-span-full py-6 text-center text-slate-400 text-sm">Nenhum plano de streaming cadastrado neste mês.</div>`;
+        return;
+      }
+
+      grid.innerHTML = month.streamings.map(st => {
+        const cardColor = st.active ? 'border-slate-200 bg-slate-50/60' : 'border-slate-200/60 bg-slate-100/50 opacity-65';
+        return `
+          <div class="rounded-xl border ${cardColor} p-3.5 flex items-center justify-between gap-3 transition hover:border-indigo-300">
+            <div class="flex items-start gap-3 min-w-0">
+              <input type="checkbox"
+                ${st.active ? 'checked' : ''}
+                ${month.closed ? 'disabled' : ''}
+                onchange="toggleStreamingActive('${st.id}', this.checked)"
+                class="checkbox-custom mt-0.5" />
+              <div class="min-w-0">
+                <div class="font-bold text-sm text-slate-900 truncate ${!st.active ? 'line-through text-slate-400' : ''}" title="${st.name}">
+                  ${st.name}
+                </div>
+                <div class="flex items-center gap-1.5 mt-1">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                    <i class="fa-regular fa-credit-card text-[10px]"></i>
+                    ${st.card || 'Cartão'}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <div class="text-right">
+                <span class="text-[10px] text-slate-400 block">R$/mês</span>
+                <input type="number" step="0.01" min="0"
+                  value="${Number(st.amount || 0).toFixed(2)}"
+                  ${month.closed ? 'disabled' : ''}
+                  onchange="inlineUpdateStreamingAmount('${st.id}', this.value)"
+                  class="w-20 text-right px-2 py-1 text-sm font-bold text-indigo-950 bg-white border border-slate-200 focus:border-indigo-500 rounded-lg focus:outline-none" />
+              </div>
+              <div class="flex flex-col">
+                <button onclick="openStreamingModal('${st.id}')" ${month.closed ? 'disabled' : ''} title="Editar" class="p-1.5 text-slate-400 hover:text-indigo-600 rounded-md transition disabled:opacity-40">
+                  <i class="fa-solid fa-pen text-xs"></i>
+                </button>
+                <button onclick="confirmDeleteStreaming('${st.id}')" ${month.closed ? 'disabled' : ''} title="Excluir" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md transition disabled:opacity-40">
+                  <i class="fa-solid fa-trash text-xs"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateKPIs(month) {
+      const countableBills = month.bills.filter(b => b.rule !== 'composto_aluguel');
+      const totalPrevisto = countableBills.reduce((acc, b) => acc + (Number(b.expected) || 0), 0);
+      const totalPago = countableBills.reduce((acc, b) => acc + (b.isPaid ? (Number(b.paidAmount) || Number(b.expected) || 0) : 0), 0);
+      const faltaPagar = countableBills.reduce((acc, b) => acc + (!b.isPaid ? (Number(b.expected) || 0) : 0), 0);
+
+      const activeBills = countableBills.filter(b => !(b.rule === 'eventual' && Number(b.expected) === 0));
+      const paidCount = activeBills.filter(b => b.isPaid).length;
+      const pendingCount = activeBills.filter(b => !b.isPaid).length;
+      const progressPct = activeBills.length > 0 ? Math.round((paidCount / activeBills.length) * 100) : 0;
+
+      const activeStreamings = month.streamings.filter(s => s.active);
+      const totalStreamingMensal = activeStreamings.reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+      const totalStreamingAnual = totalStreamingMensal * 12;
+
+      const totalCartoes = countableBills
+        .filter(b => b.category.toLowerCase().includes('cart'))
+        .reduce((acc, b) => acc + (Number(b.expected) || 0), 0);
+
+      const streamingSharePct = totalCartoes > 0
+        ? ((totalStreamingMensal / totalCartoes) * 100).toFixed(1)
+        : '0.0';
+
+      document.getElementById('kpi-total-previsto').textContent = formatBRL(totalPrevisto);
+      document.getElementById('kpi-contas-count').textContent = `${activeBills.length} contas ativas no mês`;
+      document.getElementById('kpi-total-pago').textContent = formatBRL(totalPago);
+      document.getElementById('kpi-pagas-count').textContent = `${paidCount} de ${activeBills.length} liquidadas`;
+      document.getElementById('kpi-falta-pagar').textContent = formatBRL(faltaPagar);
+      document.getElementById('kpi-pendentes-count').textContent = `${pendingCount} pendentes`;
+      document.getElementById('kpi-progresso-pct').textContent = `${progressPct}%`;
+      document.getElementById('kpi-progresso-bar').style.width = `${progressPct}%`;
+      document.getElementById('kpi-streaming-mini').textContent = `${formatBRL(totalStreamingMensal)}/mês`;
+
+      document.getElementById('table-foot-previsto').textContent = formatBRL(totalPrevisto);
+      document.getElementById('table-foot-pago').textContent = formatBRL(totalPago);
+
+      document.getElementById('streaming-total-mensal').textContent = formatBRL(totalStreamingMensal);
+      document.getElementById('streaming-total-anual').textContent = formatBRL(totalStreamingAnual);
+      document.getElementById('streaming-card-share-text').textContent =
+        `Representa ${streamingSharePct}% do total previsto nos cartões de crédito (${formatBRL(totalCartoes)}).`;
+
+      const byCard = {};
+      activeStreamings.forEach(s => {
+        const c = s.card || 'Outros';
+        byCard[c] = (byCard[c] || 0) + (Number(s.amount) || 0);
+      });
+      document.getElementById('streaming-by-card-breakdown').innerHTML = Object.entries(byCard).map(([card, val]) =>
+        `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">${card}: ${formatBRL(val)}</span>`
+      ).join('');
+    }
+
+    function toggleBillPaid(billId, isChecked) {
+      const month = getCurrentMonth();
+      if (month.closed) return;
+      const bill = month.bills.find(b => b.id === billId);
+      if (!bill) return;
+
+      bill.isPaid = isChecked;
+      if (isChecked && (!bill.paidAmount || Number(bill.paidAmount) === 0)) {
+        bill.paidAmount = Number(bill.expected) || 0;
+      } else if (!isChecked) {
+        bill.paidAmount = 0;
+      }
+
+      saveState();
+      renderApp();
+      showToast(isChecked ? `✅ "${bill.name}" marcada como paga!` : `⏳ "${bill.name}" marcada como pendente.`);
+    }
+
+    function inlineUpdateBillAmount(billId, field, rawValue) {
+      const month = getCurrentMonth();
+      if (month.closed) return;
+      const bill = month.bills.find(b => b.id === billId);
+      if (!bill) return;
+
+      const val = Math.max(0, parseFloat(rawValue) || 0);
+      bill[field] = val;
+
+      if (field === 'expected' && bill.isPaid && Number(bill.paidAmount) === 0) {
+        bill.paidAmount = val;
+      }
+      if (field === 'paidAmount' && val > 0 && !bill.isPaid) {
+        bill.isPaid = true;
+      }
+
+      saveState();
+      renderApp();
+    }
+
+    function toggleStreamingActive(streamingId, isActive) {
+      const month = getCurrentMonth();
+      if (month.closed) return;
+      const st = month.streamings.find(s => s.id === streamingId);
+      if (!st) return;
+
+      st.active = isActive;
+      saveState();
+      renderApp();
+    }
+
+    function inlineUpdateStreamingAmount(streamingId, rawValue) {
+      const month = getCurrentMonth();
+      if (month.closed) return;
+      const st = month.streamings.find(s => s.id === streamingId);
+      if (!st) return;
+
+      st.amount = Math.max(0, parseFloat(rawValue) || 0);
+      saveState();
+      renderApp();
+    }
+
+    function openBillModal(billId = null) {
+      const month = getCurrentMonth();
+      if (month.closed) return;
+
+      const form = document.getElementById('form-bill');
+      form.reset();
+      document.getElementById('bill-id').value = '';
+
+      if (billId) {
+        const bill = month.bills.find(b => b.id === billId);
+        if (!bill) return;
+        document.getElementById('modal-bill-title').textContent = 'Editar Conta';
+        document.getElementById('bill-id').value = bill.id;
+        document.getElementById('bill-name').value = bill.name;
+        document.getElementById('bill-category').value = bill.category;
+        document.getElementById('bill-due-day').value = bill.dueDay || '';
+        document.getElementById('bill-rule').value = bill.rule || 'mensal';
+        document.getElementById('bill-full-amount').value = bill.fullAmount || '';
+        document.getElementById('bill-expected').value = bill.expected || '';
+        document.getElementById('bill-paid-amount').value = bill.paidAmount || '';
+        document.getElementById('bill-is-paid').checked = !!bill.isPaid;
+        document.getElementById('bill-notes').value = bill.notes || '';
+      } else {
+        document.getElementById('modal-bill-title').textContent = 'Adicionar Nova Conta';
+        document.getElementById('bill-rule').value = 'mensal';
+      }
+
+      handleBillRuleChange();
+      openModal('modal-bill');
+    }
+
+    function handleBillRuleChange() {
+      const rule = document.getElementById('bill-rule').value;
+      const fullWrapper = document.getElementById('bill-full-amount-wrapper');
+      const expectedLabel = document.getElementById('bill-expected-label');
+
+      if (rule === 'split50') {
+        fullWrapper.classList.remove('hidden');
+        expectedLabel.textContent = 'Sua Cota 50% (R$)';
+      } else {
+        fullWrapper.classList.add('hidden');
+        expectedLabel.textContent = 'Valor Previsto (R$)';
+      }
+    }
+
+    function autoCalcSplit50() {
+      const full = parseFloat(document.getElementById('bill-full-amount').value) || 0;
+      document.getElementById('bill-expected').value = (full / 2).toFixed(2);
+    }
+
+    function saveBillForm(event) {
+      event.preventDefault();
+      const month = getCurrentMonth();
+      if (month.closed) return;
+
+      const id = document.getElementById('bill-id').value;
+      const name = document.getElementById('bill-name').value.trim();
+      const category = document.getElementById('bill-category').value.trim();
+      const dueRaw = document.getElementById('bill-due-day').value;
+      const dueDay = dueRaw ? Math.min(31, Math.max(1, parseInt(dueRaw, 10))) : null;
+      const rule = document.getElementById('bill-rule').value;
+      const fullAmount = parseFloat(document.getElementById('bill-full-amount').value) || 0;
+      const expected = parseFloat(document.getElementById('bill-expected').value) || 0;
+      const isPaid = document.getElementById('bill-is-paid').checked;
+      let paidAmount = parseFloat(document.getElementById('bill-paid-amount').value) || 0;
+      if (isPaid && paidAmount === 0) paidAmount = expected;
+      const notes = document.getElementById('bill-notes').value.trim();
+
+      if (id) {
+        const idx = month.bills.findIndex(b => b.id === id);
+        if (idx !== -1) {
+          month.bills[idx] = { ...month.bills[idx], name, category, dueDay, rule, fullAmount, expected, paidAmount, isPaid, notes };
+          showToast(`Conta "${name}" atualizada.`);
+        }
+      } else {
+        month.bills.push({ id: generateId(), name, category, dueDay, rule, fullAmount, expected, paidAmount, isPaid, notes });
+        showToast(`Conta "${name}" adicionada ao mês.`);
+      }
+
+      saveState();
+      closeModal('modal-bill');
+      renderApp();
+    }
+
+    function confirmDeleteBill(billId) {
+      const month = getCurrentMonth();
+      if (month.closed) return;
+      const bill = month.bills.find(b => b.id === billId);
+      if (!bill) return;
+
+      openConfirmDialog('Excluir Conta', `Deseja remover "${bill.name}" da lista de ${month.label}?`, () => {
+        month.bills = month.bills.filter(b => b.id !== billId);
+        saveState();
+        renderApp();
+        showToast(`Conta "${bill.name}" excluída.`);
+      });
+    }
+
+    function openStreamingModal(streamingId = null) {
+      const month = getCurrentMonth();
+      if (month.closed) return;
+
+      const form = document.getElementById('form-streaming');
+      form.reset();
+      document.getElementById('streaming-id').value = '';
+
+      if (streamingId) {
+        const st = month.streamings.find(s => s.id === streamingId);
+        if (!st) return;
+        document.getElementById('modal-streaming-title').textContent = 'Editar Assinatura';
+        document.getElementById('streaming-id').value = st.id;
+        document.getElementById('streaming-name').value = st.name;
+        document.getElementById('streaming-card').value = st.card;
+        document.getElementById('streaming-amount').value = st.amount || '';
+        document.getElementById('streaming-active').checked = !!st.active;
+      } else {
+        document.getElementById('modal-streaming-title').textContent = 'Novo Plano de Streaming';
+        document.getElementById('streaming-active').checked = true;
+      }
+
+      openModal('modal-streaming');
+    }
+
+    function saveStreamingForm(event) {
+      event.preventDefault();
+      const month = getCurrentMonth();
+      if (month.closed) return;
+
+      const id = document.getElementById('streaming-id').value;
+      const name = document.getElementById('streaming-name').value.trim();
+      const card = document.getElementById('streaming-card').value.trim() || 'Cartão';
+      const amount = parseFloat(document.getElementById('streaming-amount').value) || 0;
+      const active = document.getElementById('streaming-active').checked;
+
+      if (id) {
+        const idx = month.streamings.findIndex(s => s.id === id);
+        if (idx !== -1) {
+          month.streamings[idx] = { ...month.streamings[idx], name, card, amount, active };
+          showToast(`Assinatura "${name}" atualizada.`);
+        }
+      } else {
+        month.streamings.push({ id: generateId(), name, card, amount, active });
+        showToast(`Assinatura "${name}" adicionada.`);
+      }
+
+      saveState();
+      closeModal('modal-streaming');
+      renderApp();
+    }
+
+    function confirmDeleteStreaming(streamingId) {
+      const month = getCurrentMonth();
+      if (month.closed) return;
+      const st = month.streamings.find(s => s.id === streamingId);
+      if (!st) return;
+
+      openConfirmDialog('Excluir Streaming', `Deseja remover "${st.name}" dos planos de streaming?`, () => {
+        month.streamings = month.streamings.filter(s => s.id !== streamingId);
+        saveState();
+        renderApp();
+        showToast(`Assinatura "${st.name}" removida.`);
+      });
+    }
+
+    function handleMonthChange(monthKey) {
+      if (appState.months[monthKey]) {
+        appState.activeMonthKey = monthKey;
+        saveState();
+        renderApp();
+      }
+    }
+
+    function navigateMonth(direction) {
+      const keys = Object.keys(appState.months).sort();
+      const idx = keys.indexOf(appState.activeMonthKey);
+      const nextIdx = idx + direction;
+      if (nextIdx >= 0 && nextIdx < keys.length) {
+        handleMonthChange(keys[nextIdx]);
+      }
+    }
+
+    function toggleCloseMonth() {
+      const month = getCurrentMonth();
+      if (!month) return;
+
+      if (!month.closed) {
+        openConfirmDialog(
+          `Fechar ${month.label}?`,
+          'Ao fechar o mês, os dados ficam protegidos como histórico consolidado e serão enviados para a planilha conectada (caso o webhook esteja configurado).',
+          () => {
+            month.closed = true;
+            month.closedAt = new Date().toISOString();
+            saveState();
+            renderApp();
+            showToast(`🔒 ${month.label} foi fechado com sucesso!`);
+            if (appState.webhookUrl) {
+              syncCurrentMonthToSheets(true);
+            }
+          }
+        );
+      } else {
+        month.closed = false;
+        month.closedAt = null;
+        saveState();
+        renderApp();
+        showToast(`🔓 ${month.label} reaberto para edição.`);
+      }
+    }
+
+    function openNewMonthModal() {
+      const keys = Object.keys(appState.months).sort();
+      const lastKey = keys[keys.length - 1];
+      const [yStr, mStr] = lastKey.split('-');
+      let nextM = parseInt(mStr, 10) + 1;
+      let nextY = parseInt(yStr, 10);
+      if (nextM > 12) {
+        nextM = 1;
+        nextY += 1;
+      }
+      document.getElementById('new-month-name').value = String(nextM).padStart(2, '0');
+      document.getElementById('new-month-year').value = nextY;
+      openModal('modal-new-month');
+    }
+
+    function createNewMonth(event) {
+      event.preventDefault();
+      const mVal = document.getElementById('new-month-name').value;
+      const yVal = document.getElementById('new-month-year').value;
+      const keepValues = document.getElementById('new-month-keep-values').checked;
+      const closePrevious = document.getElementById('new-month-close-previous').checked;
+
+      const newKey = `${yVal}-${mVal}`;
+      const newLabel = `${MONTH_NAMES_PT[mVal]} ${yVal}`;
+
+      if (appState.months[newKey]) {
+        appState.activeMonthKey = newKey;
+        saveState();
+        closeModal('modal-new-month');
+        renderApp();
+        showToast(`O mês ${newLabel} já existia e foi aberto.`);
+        return;
+      }
+
+      const currentMonth = getCurrentMonth();
+      if (closePrevious && currentMonth && !currentMonth.closed) {
+        currentMonth.closed = true;
+        currentMonth.closedAt = new Date().toISOString();
+      }
+
+      const clonedBills = currentMonth.bills.map(b => ({
+        ...b,
+        id: generateId(),
+        isPaid: false,
+        paidAmount: 0,
+        fullAmount: keepValues ? (b.fullAmount || 0) : 0,
+        expected: keepValues ? (b.expected || 0) : 0
+      }));
+
+      const clonedStreamings = currentMonth.streamings.map(s => ({
+        ...s,
+        id: generateId()
+      }));
+
+      appState.months[newKey] = {
+        key: newKey,
+        label: newLabel,
+        closed: false,
+        closedAt: null,
+        bills: clonedBills,
+        streamings: clonedStreamings
+      };
+
+      appState.activeMonthKey = newKey;
+      saveState();
+      closeModal('modal-new-month');
+      renderApp();
+      showToast(`🎉 Planilha de ${newLabel} criada e pronta para atualizar!`);
+
+      if (appState.webhookUrl) {
+        syncCurrentMonthToSheets(true);
+      }
+    }
+
+    function resetToDefaultTemplate() {
+      openConfirmDialog(
+        'Restaurar Modelo Inicial?',
+        'Isso apagará alterações locais e voltará para a estrutura inicial pré-definida de Dezembro 2026.',
+        () => {
+          localStorage.removeItem(STORAGE_KEY);
+          appState = createInitialTemplateData();
+          saveState();
+          renderApp();
+          showToast('Modelo inicial restaurado.');
+        }
+      );
+    }
+
+    function openSheetsModal() {
+      document.getElementById('sheets-spreadsheet-url').value = appState.sheetsUrl || '';
+      document.getElementById('sheets-open-link').href = appState.sheetsUrl || 'https://docs.google.com/spreadsheets';
+      document.getElementById('sheets-webhook-url').value = appState.webhookUrl || '';
+      const fb = document.getElementById('sheets-connection-feedback');
+      fb.classList.add('hidden');
+      openModal('modal-sheets');
+    }
+
+    function saveSpreadsheetUrl() {
+      const url = document.getElementById('sheets-spreadsheet-url').value.trim();
+      appState.sheetsUrl = url;
+      document.getElementById('sheets-open-link').href = url || 'https://docs.google.com/spreadsheets';
+      saveState();
+      showToast('Link da planilha salvo localmente!');
+    }
+
+    function saveWebhookUrl() {
+      const url = document.getElementById('sheets-webhook-url').value.trim();
+      appState.webhookUrl = url;
+      saveState();
+      updateSheetsStatusDot();
+      showToast('🔗 URL do Google Apps Script salva no navegador!');
+    }
+
+    function setHeaderSyncState(state, label) {
+      const btn = document.getElementById('btn-header-sync');
+      const icon = document.getElementById('header-sync-icon');
+      const text = document.getElementById('header-sync-text');
+      if (!btn || !icon || !text) return;
+
+      btn.classList.remove('bg-teal-600', 'hover:bg-teal-500', 'bg-emerald-600', 'bg-rose-600', 'bg-amber-600');
+      icon.className = 'fa-solid';
+
+      if (state === 'loading') {
+        btn.classList.add('bg-amber-600');
+        icon.classList.add('fa-spinner', 'fa-spin');
+        text.textContent = label || 'Sincronizando...';
+      } else if (state === 'success') {
+        btn.classList.add('bg-emerald-600', 'hover:bg-emerald-500');
+        icon.classList.add('fa-circle-check');
+        text.textContent = label || 'Sincronizado!';
+      } else if (state === 'error') {
+        btn.classList.add('bg-rose-600', 'hover:bg-rose-500');
+        icon.classList.add('fa-triangle-exclamation');
+        text.textContent = label || 'Erro ao Sincronizar';
+      } else {
+        btn.classList.add('bg-teal-600', 'hover:bg-teal-500');
+        icon.classList.add('fa-cloud-arrow-up');
+        text.textContent = label || 'Sincronizar Sheets';
+      }
+    }
+
+    function showSheetsModalFeedback(type, htmlMessage) {
+      const fb = document.getElementById('sheets-connection-feedback');
+      if (!fb) return;
+      fb.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'bg-rose-50', 'border-rose-200', 'text-rose-800', 'bg-amber-50', 'border-amber-200', 'text-amber-800');
+      if (type === 'success') {
+        fb.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+      } else if (type === 'error') {
+        fb.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-800');
+      } else {
+        fb.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800');
+      }
+      fb.innerHTML = htmlMessage;
+    }
+
+    async function testSheetsConnection() {
+      const scriptUrl = (document.getElementById('sheets-webhook-url')?.value || appState.webhookUrl || '').trim();
+      if (!scriptUrl) {
+        showSheetsModalFeedback('error', 'Cole primeiro a URL do seu Google Apps Script (<code>/exec</code>) no campo acima.');
+        return;
+      }
+      appState.webhookUrl = scriptUrl;
+      saveState();
+      updateSheetsStatusDot();
+
+      showSheetsModalFeedback('loading', '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Testando conexão GET com o Google Apps Script...');
+
+      try {
+        const res = await fetch(`${scriptUrl}?action=list`, { method: 'GET', redirect: 'follow' });
+        const data = await res.json();
+        if (data && data.status === 'ok') {
+          const abas = Array.isArray(data.sheets) ? data.sheets.join(', ') : 'Nenhuma';
+          showSheetsModalFeedback('success', `<strong><i class="fa-solid fa-circle-check mr-1"></i>Conectado com sucesso!</strong><br>Planilha: <strong>${data.spreadsheetName || 'Google Sheets'}</strong><br>Abas encontradas: ${abas}`);
+          showToast('✅ Conexão com Google Sheets validada!');
+        } else {
+          showSheetsModalFeedback('error', `<strong>Resposta inesperada:</strong> ${JSON.stringify(data)}`);
+        }
+      } catch (err) {
+        showSheetsModalFeedback('error', `<strong><i class="fa-solid fa-triangle-exclamation mr-1"></i>Falha ao conectar.</strong> Verifique se o Apps Script foi implantado com acesso para <strong>"Qualquer pessoa"</strong>.<br><span class="text-[11px] opacity-80">${err.message}</span>`);
+      }
+    }
+
+    async function syncCurrentMonthToSheets(silent = false) {
+      const scriptUrl = (appState.webhookUrl || '').trim();
+      if (!scriptUrl) {
+        if (!silent) {
+          showToast('⚠️ Cole a URL do seu Apps Script em "Config. Sheets" primeiro.');
+          openSheetsModal();
+        }
+        return;
+      }
+
+      const month = getCurrentMonth();
+      const payload = {
+        month: month.label,
+        monthKey: month.key,
+        monthLabel: month.label,
+        closed: Boolean(month.closed),
+        bills: month.bills.map(b => ({
+          id: b.id,
+          paid: Boolean(b.isPaid),
+          isPaid: Boolean(b.isPaid),
+          dueDay: b.dueDay || '',
+          name: b.name,
+          category: b.category,
+          rule: b.rule || 'mensal',
+          amount: b.rule === 'split50' ? (Number(b.fullAmount) || Number(b.expected) * 2) : Number(b.expected || 0),
+          fullAmount: Number(b.fullAmount || 0),
+          expected: Number(b.expected || 0),
+          effectiveAmount: Number(b.expected || 0),
+          paidAmount: Number(b.paidAmount || 0),
+          notes: b.notes || ''
+        })),
+        streamings: month.streamings.map(s => ({
+          id: s.id,
+          active: Boolean(s.active),
+          dueDay: s.dueDay || '',
+          name: s.name,
+          card: s.card || 'Cartão',
+          amount: Number(s.amount || 0)
+        }))
+      };
+
+      setHeaderSyncState('loading', 'Sincronizando...');
+      if (!silent) {
+        showSheetsModalFeedback('loading', `<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Enviando <strong>${month.label}</strong> para o Google Sheets...`);
+      }
+
+      try {
+        const response = await fetch(scriptUrl, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+        if (result && result.status === 'ok') {
+          setHeaderSyncState('success', 'Sincronizado!');
+          showToast(`☁️ Aba "${month.label}" atualizada no Google Sheets!`);
+          showSheetsModalFeedback('success', `<i class="fa-solid fa-circle-check mr-1"></i><strong>Sincronizado com sucesso!</strong> A aba <strong>"${month.label}"</strong> foi criada/atualizada na sua planilha.`);
+          setTimeout(() => setHeaderSyncState('idle', 'Sincronizar Sheets'), 3500);
+        } else {
+          throw new Error(result?.message || 'Erro retornado pelo script');
+        }
+      } catch (err) {
+        try {
+          await fetch(scriptUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          setHeaderSyncState('success', 'Enviado ao Sheets');
+          showToast(`☁️ Dados de "${month.label}" enviados! Confira a aba na sua planilha.`);
+          showSheetsModalFeedback('success', `<i class="fa-solid fa-paper-plane mr-1"></i>Envio concluído para <strong>"${month.label}"</strong>.`);
+          setTimeout(() => setHeaderSyncState('idle', 'Sincronizar Sheets'), 3500);
+        } catch (fallbackErr) {
+          setHeaderSyncState('error', 'Falha no Envio');
+          showToast('❌ Falha ao enviar dados para o Google Sheets.');
+          showSheetsModalFeedback('error', `<strong>Falha na conexão:</strong> ${err.message}`);
+          setTimeout(() => setHeaderSyncState('idle', 'Sincronizar Sheets'), 4000);
+        }
+      }
+    }
+
+    function copyAppsScriptCode() {
+      const code = document.getElementById('apps-script-code').textContent;
+      copyTextFallback(code);
+      showToast('📋 Código do Apps Script copiado!');
+    }
+
+    function copySheetTSV() {
+      const month = getCurrentMonth();
+      const lines = [['Vencimento', 'Conta', 'Categoria', 'Previsto (R$)', 'Valor Pago (R$)', 'Status', 'Observações'].join('\t')];
+      month.bills.forEach(b => {
+        lines.push([
+          b.dueDay || '-', b.name, b.category,
+          Number(b.expected || 0).toFixed(2).replace('.', ','),
+          Number(b.paidAmount || 0).toFixed(2).replace('.', ','),
+          b.isPaid ? 'Pago' : 'Pendente', b.notes || ''
+        ].join('\t'));
+      });
+      lines.push('');
+      lines.push(['STREAMING', 'Cartão', 'Valor Mensal (R$)', 'Ativo'].join('\t'));
+      month.streamings.forEach(s => {
+        lines.push([s.name, s.card, Number(s.amount || 0).toFixed(2).replace('.', ','), s.active ? 'Sim' : 'Não'].join('\t'));
+      });
+      copyTextFallback(lines.join('\n'));
+      showToast('📋 Tabela copiada! Abra seu Google Sheets e pressione Ctrl+V.');
+    }
+
+    function copyTextFallback(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(textarea);
+    }
+
+    function toggleExportMenu() {
+      document.getElementById('export-menu').classList.toggle('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrapper = document.getElementById('export-dropdown-wrapper');
+      if (wrapper && !wrapper.contains(e.target)) {
+        document.getElementById('export-menu').classList.add('hidden');
+      }
+    });
+
+    function exportToExcel(allMonths = false) {
+      document.getElementById('export-menu').classList.add('hidden');
+      if (typeof XLSX === 'undefined') {
+        showToast('Biblioteca Excel carregando, tente novamente em 1 segundo.');
+        return;
+      }
+      const wb = XLSX.utils.book_new();
+      const targetKeys = allMonths ? Object.keys(appState.months).sort() : [appState.activeMonthKey];
+
+      targetKeys.forEach(key => {
+        const m = appState.months[key];
+        const rows = [
+          ['ORGANIZADOR DE CONTAS A PAGAR - ' + m.label.toUpperCase() + (m.closed ? ' (FECHADO)' : '')],
+          [],
+          ['Vencimento', 'Conta', 'Categoria', 'Regra', 'Previsto (R$)', 'Valor Pago (R$)', 'Status', 'Observações']
+        ];
+
+        const sortedBills = [...m.bills].sort((a, b) => (a.dueDay || 99) - (b.dueDay || 99));
+        sortedBills.forEach(b => {
+          rows.push([
+            b.dueDay ? `Dia ${b.dueDay}` : (b.rule === 'eventual' ? 'Eventual' : 'A definir'),
+            b.name, b.category,
+            b.rule === 'split50' ? 'Rateio 50%' : (b.rule === 'composto_aluguel' ? 'Composto Aluguel' : 'Normal'),
+            Number(b.expected || 0), Number(b.paidAmount || 0),
+            b.isPaid ? 'Pago' : 'Pendente', b.notes || ''
+          ]);
+        });
+
+        const countable = sortedBills.filter(b => b.rule !== 'composto_aluguel');
+        const totPrev = countable.reduce((s, b) => s + (Number(b.expected) || 0), 0);
+        const totPago = countable.reduce((s, b) => s + (b.isPaid ? (Number(b.paidAmount) || Number(b.expected) || 0) : 0), 0);
+
+        rows.push([]);
+        rows.push(['', 'TOTAL CONSOLIDADO', '', '', totPrev, totPago, '', '']);
+        rows.push([]);
+        rows.push(['PLANOS DE STREAMING & ASSINATURAS (NO CARTÃO)']);
+        rows.push(['Serviço', 'Cartão', 'Valor Mensal (R$)', 'Projeção Anual (R$)', 'Status']);
+
+        m.streamings.forEach(st => {
+          const val = Number(st.amount) || 0;
+          rows.push([st.name, st.card, val, val * 12, st.active ? 'Ativo' : 'Inativo']);
+        });
+
+        const totStream = m.streamings.filter(s => s.active).reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+        rows.push(['TOTAL STREAMING', '', totStream, totStream * 12, '']);
+
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!cols'] = [{ wch: 14 }, { wch: 32 }, { wch: 22 }, { wch: 18 }, { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 30 }];
+        XLSX.utils.book_append_sheet(wb, ws, m.label.substring(0, 31));
+      });
+
+      const fileName = allMonths ? 'Contas_a_Pagar_Historico_Completo.xlsx' : `Contas_a_Pagar_${getCurrentMonth().label.replace(/\s+/g, '_')}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+      showToast(`📊 Arquivo "${fileName}" baixado!`);
+    }
+
+    function exportToPDF() {
+      document.getElementById('export-menu').classList.add('hidden');
+      if (!window.jspdf) return;
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      const m = getCurrentMonth();
+
+      doc.setFillColor(15, 23, 42);
+      doc.rect(0, 0, 210, 28, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(16);
+      doc.setFont('helvetica', 'bold');
+      doc.text(`Organizador de Contas a Pagar — ${m.label}`, 14, 13);
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Status: ${m.closed ? 'Mês Fechado' : 'Em Aberto'} | Gerado em ${new Date().toLocaleDateString('pt-BR')}`, 14, 21);
+
+      const countable = m.bills.filter(b => b.rule !== 'composto_aluguel');
+      const totPrev = countable.reduce((s, b) => s + (Number(b.expected) || 0), 0);
+      const totPago = countable.reduce((s, b) => s + (b.isPaid ? (Number(b.paidAmount) || Number(b.expected) || 0) : 0), 0);
+      const falta = countable.reduce((s, b) => s + (!b.isPaid ? (Number(b.expected) || 0) : 0), 0);
+
+      doc.setTextColor(30, 41, 59);
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'bold');
+      doc.text(`Total Previsto: ${formatBRL(totPrev)}   |   Total Pago: ${formatBRL(totPago)}   |   Falta Pagar: ${formatBRL(falta)}`, 14, 36);
+
+      const sortedBills = [...m.bills].sort((a, b) => (a.dueDay || 99) - (b.dueDay || 99));
+      const billRows = sortedBills.map(b => [
+        b.dueDay ? `Dia ${String(b.dueDay).padStart(2, '0')}` : 'Eventual',
+        b.name, b.category, formatBRL(b.expected), formatBRL(b.paidAmount), b.isPaid ? 'PAGO' : 'PENDENTE'
+      ]);
+
+      doc.autoTable({
+        startY: 42,
+        head: [['Venc.', 'Conta', 'Categoria', 'Previsto', 'Pago', 'Status']],
+        body: billRows,
+        theme: 'striped',
+        headStyles: { fillColor: [5, 150, 105], textColor: 255, fontSize: 8.5 },
+        bodyStyles: { fontSize: 8.5 },
+        columnStyles: { 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'center', fontStyle: 'bold' } }
+      });
+
+      const finalY = doc.lastAutoTable.finalY + 10;
+      const totStream = m.streamings.filter(s => s.active).reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.text(`Planos de Streaming no Cartão (Mensal: ${formatBRL(totStream)} | Anual: ${formatBRL(totStream * 12)})`, 14, finalY);
+
+      const streamRows = m.streamings.map(s => [
+        s.name, s.card, formatBRL(s.amount), formatBRL((Number(s.amount) || 0) * 12), s.active ? 'Ativo' : 'Inativo'
+      ]);
+
+      doc.autoTable({
+        startY: finalY + 4,
+        head: [['Serviço', 'Cartão', 'Mensal', 'Anual (12x)', 'Status']],
+        body: streamRows,
+        theme: 'grid',
+        headStyles: { fillColor: [49, 46, 129], textColor: 255, fontSize: 8.5 },
+        bodyStyles: { fontSize: 8.5 },
+        columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'center' } }
+      });
+
+      const fileName = `Contas_a_Pagar_${m.label.replace(/\s+/g, '_')}.pdf`;
+      doc.save(fileName);
+      showToast(`📄 PDF "${fileName}" gerado com sucesso!`);
+    }
+
+    function exportToTXT() {
+      document.getElementById('export-menu').classList.add('hidden');
+      const m = getCurrentMonth();
+      const countable = m.bills.filter(b => b.rule !== 'composto_aluguel');
+      const totPrev = countable.reduce((s, b) => s + (Number(b.expected) || 0), 0);
+      const totPago = countable.reduce((s, b) => s + (b.isPaid ? (Number(b.paidAmount) || Number(b.expected) || 0) : 0), 0);
+      const falta = countable.reduce((s, b) => s + (!b.isPaid ? (Number(b.expected) || 0) : 0), 0);
+      const totStream = m.streamings.filter(s => s.active).reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+
+      const lines = [
+        '====================================================================',
+        `ORGANIZADOR DE CONTAS A PAGAR - ${m.label.toUpperCase()}`,
+        `Status do Mês: ${m.closed ? 'FECHADO' : 'ABERTO'} | Gerado em: ${new Date().toLocaleString('pt-BR')}`,
+        '====================================================================',
+        '',
+        'RESUMO FINANCEIRO:',
+        `  Total Previsto : ${formatBRL(totPrev)}`,
+        `  Total Pago     : ${formatBRL(totPago)}`,
+        `  Falta Pagar    : ${formatBRL(falta)}`,
+        '',
+        '--------------------------------------------------------------------',
+        'CONTAS REGULARES (ORDEM DE VENCIMENTO):',
+        '--------------------------------------------------------------------'
+      ];
+
+      const sortedBills = [...m.bills].sort((a, b) => (a.dueDay || 99) - (b.dueDay || 99));
+      sortedBills.forEach(b => {
+        const check = b.isPaid ? '[PAGO]' : '[    ]';
+        const venc = b.dueDay ? `Dia ${String(b.dueDay).padStart(2, '0')}` : 'Eventual';
+        lines.push(`${check} ${venc.padEnd(9)} | ${b.name.padEnd(28)} | Prev: ${formatBRL(b.expected).padStart(11)} | Pago: ${formatBRL(b.paidAmount).padStart(11)}`);
+        if (b.notes) lines.push(`       Obs: ${b.notes}`);
+      });
+
+      lines.push('');
+      lines.push('--------------------------------------------------------------------');
+      lines.push('PLANOS DE STREAMING (NO CARTÃO - NÃO DUPLICA NA SOMA ACIMA):');
+      lines.push('--------------------------------------------------------------------');
+
+      m.streamings.forEach(s => {
+        const st = s.active ? '[ATIVO]' : '[INAT.]';
+        lines.push(`${st} ${s.name.padEnd(34)} | Cartão: ${s.card.padEnd(13)} | ${formatBRL(s.amount)}/mês`);
+      });
+
+      lines.push('');
+      lines.push(`Total Investido em Streaming: ${formatBRL(totStream)}/mês (${formatBRL(totStream * 12)}/ano)`);
+      lines.push('====================================================================');
+
+      const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const fileName = `Contas_a_Pagar_${m.label.replace(/\s+/g, '_')}.txt`;
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`📝 Arquivo "${fileName}" baixado!`);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function openConfirmDialog(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      const yesBtn = document.getElementById('confirm-yes-btn');
+      yesBtn.onclick = () => {
+        closeModal('modal-confirm');
+        onConfirm();
+      };
+      openModal('modal-confirm');
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'pointer-events-auto bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg border border-slate-700 flex items-center justify-between gap-3 transition-all duration-300';
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderApp();
+    });
+  </script>
+</body>
+</html>
