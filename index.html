@@ -107,7 +107,15 @@
       </nav>
 
       <!-- Rodapé da Sidebar -->
-      <div class="pt-3 mt-3 border-top border-white border-opacity-15 sidebar-hide-collapsed">
+      <div class="pt-3 mt-3 border-top border-white border-opacity-15 sidebar-hide-collapsed d-flex flex-column gap-2">
+        <button type="button" class="btn btn-link btn-sm text-white-50 text-decoration-none p-0 d-flex align-items-center gap-2" onclick="exportBackupJSON()">
+          <i class="bi bi-download"></i>
+          <span>Salvar Backup (.json)</span>
+        </button>
+        <button type="button" class="btn btn-link btn-sm text-white-50 text-decoration-none p-0 d-flex align-items-center gap-2" onclick="triggerImportBackupJSON()">
+          <i class="bi bi-upload"></i>
+          <span>Restaurar Backup (.json)</span>
+        </button>
         <button type="button" class="btn btn-link btn-sm text-white-50 text-decoration-none p-0 d-flex align-items-center gap-2" onclick="resetToDefaultTemplate()">
           <i class="bi bi-arrow-counterclockwise"></i>
           <span>Restaurar modelo</span>
