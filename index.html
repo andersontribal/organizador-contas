@@ -14,16 +14,20 @@
 
   <!-- Bootstrap 5.3 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-  <!-- Bootstrap Icons -->
+  <!-- Bootstrap Icons (Biblioteca Principal) -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
-  <!-- Estilos Customizados -->
-  <link href="./styles.css" rel="stylesheet" />
+  <!-- Font Awesome Free (Suporte complementar) -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
+  <!-- Estilos Customizados conectados -->
+  <link href="styles.css" rel="stylesheet" />
 
   <!-- SheetJS (Exportação Excel .xlsx) -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <!-- jsPDF + AutoTable (Exportação .pdf) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <!-- Chart.js (Gráficos do Dashboard) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 </head>
 <body class="d-flex flex-column min-vh-100">
 
@@ -37,19 +41,14 @@
     <!-- =================================================================== -->
     <!-- MENU LATERAL ESQUERDO (RETRÁTIL / EXPANSÍVEL)                       -->
     <!-- =================================================================== -->
-    <aside id="app-sidebar" class="app-sidebar bg-turquesa text-white d-flex flex-column p-3">
+    <aside id="app-sidebar" class="app-sidebar bg-sidebar-dark text-white d-flex flex-column p-3">
       <!-- Topo da Sidebar -->
       <div class="d-flex align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom border-white border-opacity-15">
-        <div class="d-flex align-items-center gap-2 overflow-hidden">
-          <span class="d-inline-flex align-items-center justify-content-center rounded-3 bg-white bg-opacity-15 border border-white border-opacity-25 flex-shrink-0" style="width: 38px; height: 38px;">
-            <i class="bi bi-wallet2 fs-5 text-white"></i>
-          </span>
-          <span class="fw-bold text-white sidebar-label">Contas a Pagar</span>
-        </div>
+        <span class="fw-bold text-white sidebar-label">Contas a Pagar</span>
 
         <!-- Botão Retrair/Expandir no Desktop -->
         <button type="button" class="btn btn-sm btn-outline-light border-0 d-none d-lg-inline-flex align-items-center justify-content-center p-1" onclick="toggleSidebarCollapse()" title="Retrair ou expandir menu">
-          <i id="sidebar-collapse-icon" class="bi bi-layout-sidebar-inset"></i>
+          <i id="sidebar-collapse-icon" class="bi bi-layout-sidebar"></i>
         </button>
 
         <!-- Botão Fechar no Mobile -->
@@ -58,23 +57,21 @@
         </button>
       </div>
 
-      <!-- Seletor de Mês dentro da Sidebar (quando expandida) -->
-      <div class="mb-3 sidebar-hide-collapsed">
-        <label class="form-label text-white-50 text-uppercase fw-semibold mb-1" style="font-size: 0.68rem;">Período Ativo</label>
-        <div class="input-group input-group-sm">
-          <button class="btn btn-dark border-secondary" type="button" onclick="navigateMonth(-1)" title="Mês anterior">
-            <i class="bi bi-chevron-left"></i>
-          </button>
-          <select id="sidebar-month-selector" class="form-select form-select-sm bg-dark text-white border-secondary fw-semibold" onchange="handleMonthChange(this.value)"></select>
-          <button class="btn btn-dark border-secondary" type="button" onclick="navigateMonth(1)" title="Próximo mês">
-            <i class="bi bi-chevron-right"></i>
-          </button>
-        </div>
-      </div>
-
       <!-- Navegação / Ações Principais -->
       <nav class="d-flex flex-column gap-2 flex-grow-1">
-        <button type="button" class="btn btn-sm sidebar-nav-btn active-accent d-flex align-items-center gap-2 py-2 px-3 text-start" onclick="openNewMonthModal(); closeMobileSidebar();" title="Novo Mês">
+        <button type="button" id="sidebar-btn-lancamentos" class="btn btn-sm sidebar-nav-btn active-accent d-flex align-items-center gap-2 py-2 px-3 text-start" onclick="switchActiveView('lancamentos'); closeMobileSidebar();" title="Lançamentos do Mês">
+          <i class="bi bi-list-check fs-6 flex-shrink-0"></i>
+          <span class="sidebar-label">Lançamentos</span>
+        </button>
+
+        <button type="button" id="sidebar-btn-dashboards" class="btn btn-sm sidebar-nav-btn d-flex align-items-center gap-2 py-2 px-3 text-start" onclick="switchActiveView('dashboards'); closeMobileSidebar();" title="Dashboards e Variação de Consumo">
+          <i class="bi bi-bar-chart-line fs-6 flex-shrink-0"></i>
+          <span class="sidebar-label">Dashboards</span>
+        </button>
+
+        <hr class="border-white border-opacity-15 my-1" />
+
+        <button type="button" class="btn btn-sm sidebar-nav-btn d-flex align-items-center gap-2 py-2 px-3 text-start" onclick="openNewMonthModal(); closeMobileSidebar();" title="Novo Mês">
           <i class="bi bi-calendar-plus fs-6 flex-shrink-0"></i>
           <span class="sidebar-label">Novo Mês</span>
         </button>
@@ -84,45 +81,27 @@
           <span id="sidebar-close-text" class="sidebar-label">Fechar Mês</span>
         </button>
 
-        <button type="button" id="sidebar-btn-sync" class="btn btn-sm btn-success fw-semibold d-flex align-items-center gap-2 py-2 px-3 text-start" onclick="syncCurrentMonthToSheets(false); closeMobileSidebar();" title="Sincronizar Google Sheets">
-          <i id="sidebar-sync-icon" class="bi bi-cloud-arrow-up fs-6 flex-shrink-0"></i>
-          <span id="sidebar-sync-text" class="sidebar-label">Sincronizar Sheets</span>
-        </button>
-
-        <button type="button" class="btn btn-sm sidebar-nav-btn d-flex align-items-center justify-content-between gap-2 py-2 px-3 text-start" onclick="openSheetsModal(); closeMobileSidebar();" title="Configurar Google Sheets">
-          <span class="d-flex align-items-center gap-2">
-            <i class="bi bi-table fs-6 flex-shrink-0"></i>
-            <span class="sidebar-label">Config. Sheets</span>
-          </span>
-          <span id="sheets-sync-dot" class="rounded-circle d-inline-block bg-warning flex-shrink-0" style="width: 8px; height: 8px;"></span>
-        </button>
-
-        <button type="button" class="btn btn-sm sidebar-nav-btn d-flex align-items-center gap-2 py-2 px-3 text-start" onclick="openHolidaysModal(); closeMobileSidebar();" title="Feriados e Dias Úteis">
-          <i class="bi bi-calendar-event fs-6 flex-shrink-0"></i>
-          <span class="sidebar-label">Feriados</span>
-        </button>
-
         <hr class="border-white border-opacity-15 my-1" />
 
         <div class="text-white-50 text-uppercase fw-semibold px-1 sidebar-hide-collapsed" style="font-size: 0.66rem;">Exportação</div>
 
         <button type="button" class="btn btn-sm sidebar-nav-btn d-flex align-items-center gap-2 py-2 px-3 text-start" onclick="exportToExcel(false); closeMobileSidebar();" title="Exportar Excel (.xlsx)">
-          <i class="bi bi-file-earmark-excel fs-6 text-info flex-shrink-0"></i>
+          <i class="bi bi-file-earmark-spreadsheet fs-6 text-info flex-shrink-0"></i>
           <span class="sidebar-label">Exportar Excel</span>
         </button>
 
         <button type="button" class="btn btn-sm sidebar-nav-btn d-flex align-items-center gap-2 py-2 px-3 text-start" onclick="exportToPDF(); closeMobileSidebar();" title="Exportar PDF (.pdf)">
-          <i class="bi bi-file-earmark-pdf fs-6 text-warning flex-shrink-0"></i>
+          <i class="bi bi-filetype-pdf fs-6 text-warning flex-shrink-0"></i>
           <span class="sidebar-label">Exportar PDF</span>
         </button>
 
         <button type="button" class="btn btn-sm sidebar-nav-btn d-flex align-items-center gap-2 py-2 px-3 text-start" onclick="exportToTXT(); closeMobileSidebar();" title="Exportar Texto (.txt)">
-          <i class="bi bi-file-earmark-text fs-6 flex-shrink-0"></i>
+          <i class="bi bi-filetype-txt fs-6 flex-shrink-0"></i>
           <span class="sidebar-label">Exportar TXT</span>
         </button>
 
         <button type="button" class="btn btn-sm sidebar-nav-btn d-flex align-items-center gap-2 py-2 px-3 text-start" onclick="exportToExcel(true); closeMobileSidebar();" title="Histórico Completo (.xlsx)">
-          <i class="bi bi-layers fs-6 flex-shrink-0"></i>
+          <i class="bi bi-collection fs-6 flex-shrink-0"></i>
           <span class="sidebar-label">Histórico Completo</span>
         </button>
       </nav>
@@ -149,7 +128,7 @@
               <i class="bi bi-list fs-5"></i>
             </button>
 
-            <h1 class="h6 fw-bold mb-0 text-white text-truncate">Contas a Pagar</h1>
+            <span class="small fw-normal text-white-50 mb-0">status:</span>
             <span id="header-month-status-badge" class="badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle" style="font-size: 0.7rem;">
               Aberto
             </span>
@@ -157,29 +136,24 @@
 
           <!-- Ações Rápidas -->
           <div class="d-flex align-items-center gap-1 gap-md-2">
-            <div class="input-group input-group-sm" style="width: auto;">
+            <div class="input-group input-group-sm flex-nowrap" style="width: auto;">
               <button class="btn btn-dark border-secondary" type="button" onclick="navigateMonth(-1)" title="Mês anterior" aria-label="Mês anterior">
                 <i class="bi bi-chevron-left"></i>
               </button>
-              <select id="month-selector" class="form-select form-select-sm bg-dark text-white border-secondary fw-semibold" onchange="handleMonthChange(this.value)" style="max-width: 145px;"></select>
+              <select id="month-selector" class="form-select form-select-sm bg-dark text-white border-secondary fw-semibold month-selector-box" onchange="handleMonthChange(this.value)"></select>
               <button class="btn btn-dark border-secondary" type="button" onclick="navigateMonth(1)" title="Próximo mês" aria-label="Próximo mês">
                 <i class="bi bi-chevron-right"></i>
               </button>
             </div>
 
+            <button type="button" id="btn-header-dashboards" class="btn btn-sm btn-outline-light d-inline-flex align-items-center justify-content-center gap-1" onclick="toggleDashboardView()" title="Dashboards de Gastos Mensais" aria-label="Dashboards">
+              <i id="header-dash-icon" class="bi bi-bar-chart-line"></i>
+              <span id="header-dash-text" class="d-none d-md-inline">Dashboards</span>
+            </button>
+
             <button type="button" class="btn btn-sm btn-light fw-semibold text-emerald d-inline-flex align-items-center justify-content-center gap-1" onclick="openNewMonthModal()" title="Novo Mês" aria-label="Novo Mês">
               <i class="bi bi-calendar-plus"></i>
               <span class="d-none d-md-inline">Novo Mês</span>
-            </button>
-
-            <button type="button" id="btn-header-sync" class="btn btn-sm btn-success fw-semibold d-inline-flex align-items-center justify-content-center gap-1" onclick="syncCurrentMonthToSheets(false)" title="Sincronizar Sheets" aria-label="Sincronizar Sheets">
-              <i id="header-sync-icon" class="bi bi-cloud-arrow-up"></i>
-              <span id="header-sync-text" class="d-none d-md-inline">Sincronizar</span>
-            </button>
-
-            <button type="button" class="btn btn-sm btn-outline-light d-inline-flex align-items-center justify-content-center gap-1" onclick="openSheetsModal()" title="Configurar Google Sheets" aria-label="Configurar Google Sheets">
-              <i class="bi bi-table"></i>
-              <span class="d-none d-md-inline">Sheets</span>
             </button>
           </div>
         </div>
@@ -202,6 +176,10 @@
       <!-- Conteúdo Principal -->
       <main class="container-fluid px-3 px-md-4 py-3 py-md-4 flex-grow-1">
 
+        <!-- =============================================================== -->
+        <!-- VISÃO 1: LANÇAMENTOS DO MÊS                                     -->
+        <!-- =============================================================== -->
+        <div id="view-lancamentos">
         <!-- Cards de KPIs -->
         <section class="row g-2 g-md-3 mb-3 mb-md-4">
           <div class="col-6 col-xl-3">
@@ -372,7 +350,7 @@
               <div>
                 <h2 class="h5 fw-bold mb-1 d-flex align-items-center gap-2">
                   <span class="badge bg-primary bg-opacity-25 text-info border border-info border-opacity-25 p-2 rounded-3">
-                    <i class="bi bi-tv"></i>
+                    <i class="bi bi-collection-play"></i>
                   </span>
                   <span>Planos de Streaming & Assinaturas (No Cartão)</span>
                 </h2>
@@ -409,6 +387,161 @@
             </div>
           </div>
         </section>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- VISÃO 2: DASHBOARDS DE GASTOS MENSAIS & CONTAS DE CONSUMO       -->
+        <!-- =============================================================== -->
+        <div id="view-dashboards" class="d-none">
+          <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-3 mb-md-4">
+            <div>
+              <h2 class="h5 fw-bold mb-1 text-dark d-flex align-items-center gap-2">
+                <i class="bi bi-bar-chart-line-fill text-emerald"></i>
+                <span>Dashboard de Gastos Mensais & Contas de Consumo</span>
+              </h2>
+              <p class="small text-muted mb-0">
+                Evolução mensal consolidada e percentual de aumento ou redução nas contas classificadas como consumo.
+              </p>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <div class="d-flex align-items-center gap-2">
+                <label for="dash-compare-month" class="small fw-semibold text-muted text-nowrap mb-0">Comparar com:</label>
+                <select id="dash-compare-month" class="form-select form-select-sm bg-white" style="min-width: 165px;" onchange="renderDashboardView()"></select>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold d-inline-flex align-items-center gap-1" onclick="switchActiveView('lancamentos')">
+                <i class="bi bi-arrow-left"></i>
+                <span>Voltar aos Lançamentos</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- KPIs do Dashboard -->
+          <section class="row g-2 g-md-3 mb-3 mb-md-4">
+            <div class="col-6 col-xl-3">
+              <div class="card card-kpi h-100 shadow-xs">
+                <div class="card-body p-3">
+                  <div class="d-flex align-items-center justify-content-between gap-1 mb-2">
+                    <span class="text-uppercase fw-bold text-muted" style="font-size: 0.68rem;">Gasto Total do Mês</span>
+                    <span class="kpi-icon bg-light text-dark"><i class="fa-solid fa-sack-dollar"></i></span>
+                  </div>
+                  <div id="dash-kpi-total-month" class="kpi-value mb-1 text-dark">R$ 0,00</div>
+                  <div id="dash-kpi-total-var" class="small text-muted" style="font-size: 0.72rem;">Sem mês anterior para comparar</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-6 col-xl-3">
+              <div class="card card-kpi h-100 shadow-xs">
+                <div class="card-body p-3">
+                  <div class="d-flex align-items-center justify-content-between gap-1 mb-2">
+                    <span class="text-uppercase fw-bold text-emerald" style="font-size: 0.68rem;">Total Consumo (Mês)</span>
+                    <span class="kpi-icon bg-emerald-soft text-emerald"><i class="bi bi-lightning-charge-fill"></i></span>
+                  </div>
+                  <div id="dash-kpi-consumption-total" class="kpi-value mb-1 text-emerald">R$ 0,00</div>
+                  <div id="dash-kpi-consumption-share" class="small text-muted" style="font-size: 0.72rem;">0% do gasto total</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-6 col-xl-3">
+              <div class="card card-kpi h-100 shadow-xs">
+                <div class="card-body p-3">
+                  <div class="d-flex align-items-center justify-content-between gap-1 mb-2">
+                    <span class="text-uppercase fw-bold text-muted" style="font-size: 0.68rem;">Variação Consumo</span>
+                    <span id="dash-kpi-var-icon" class="kpi-icon bg-light text-secondary"><i class="bi bi-percent"></i></span>
+                  </div>
+                  <div id="dash-kpi-consumption-pct" class="kpi-value mb-1 text-dark">0,0%</div>
+                  <div id="dash-kpi-consumption-diff" class="small text-muted" style="font-size: 0.72rem;">R$ 0,00 vs mês comparado</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-6 col-xl-3">
+              <div class="card card-kpi h-100 shadow-xs">
+                <div class="card-body p-3">
+                  <div class="d-flex align-items-center justify-content-between gap-1 mb-2">
+                    <span class="text-uppercase fw-bold text-danger" style="font-size: 0.68rem;">Maior Alta (Consumo)</span>
+                    <span class="kpi-icon bg-danger-subtle text-danger"><i class="bi bi-graph-up-arrow"></i></span>
+                  </div>
+                  <div id="dash-kpi-top-increase-name" class="fw-bold text-dark text-truncate mb-1" style="font-size: 1rem;">—</div>
+                  <div id="dash-kpi-top-increase-val" class="small text-muted" style="font-size: 0.72rem;">Nenhuma alta registrada</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Gráficos -->
+          <section class="row g-3 mb-3 mb-md-4">
+            <div class="col-12 col-lg-8">
+              <div class="card card-section h-100 shadow-xs">
+                <div class="card-header bg-white p-3 border-bottom d-flex align-items-center justify-content-between">
+                  <h3 class="h6 fw-bold mb-0 text-dark">Evolução dos Gastos Mensais (Total vs. Consumo)</h3>
+                  <span class="badge bg-light text-secondary border">Histórico por Mês</span>
+                </div>
+                <div class="card-body p-3">
+                  <div style="position: relative; height: 290px; width: 100%;">
+                    <canvas id="chart-monthly-evolution"></canvas>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12 col-lg-4">
+              <div class="card card-section h-100 shadow-xs">
+                <div class="card-header bg-white p-3 border-bottom d-flex align-items-center justify-content-between">
+                  <h3 class="h6 fw-bold mb-0 text-dark">Gastos por Categoria</h3>
+                  <span id="dash-cat-month-badge" class="badge bg-emerald-soft text-emerald">Mês Atual</span>
+                </div>
+                <div class="card-body p-3 d-flex align-items-center justify-content-center">
+                  <div style="position: relative; height: 290px; width: 100%;">
+                    <canvas id="chart-category-breakdown"></canvas>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Tabela de Variação Percentual das Contas de Consumo -->
+          <section class="card card-section shadow-xs">
+            <div class="card-header bg-white p-3 p-md-4 border-bottom d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
+              <div>
+                <h3 class="h6 fw-bold mb-1 text-dark d-flex align-items-center gap-2">
+                  <i class="bi bi-graph-up text-emerald"></i>
+                  <span>Percentual de Aumento / Variação — Contas de Consumo</span>
+                </h3>
+                <p class="small text-muted mb-0">
+                  Comparativo entre <strong id="dash-comp-base-label">Mês Anterior</strong> e <strong id="dash-comp-curr-label">Mês Atual</strong> para contas marcadas como consumo.
+                </p>
+              </div>
+              <span id="dash-consumption-count-badge" class="badge bg-light text-dark border">0 contas de consumo</span>
+            </div>
+
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th class="ps-3">Conta de Consumo</th>
+                    <th>Categoria</th>
+                    <th class="text-end" id="dash-th-prev-month">Mês Comparado</th>
+                    <th class="text-end" id="dash-th-curr-month">Mês Atual</th>
+                    <th class="text-end">Diferença (R$)</th>
+                    <th class="text-end pe-3">Variação (%)</th>
+                  </tr>
+                </thead>
+                <tbody id="dash-consumption-tbody"></tbody>
+                <tfoot class="table-light border-top border-2 fw-bold">
+                  <tr>
+                    <td colspan="2" class="ps-3 text-uppercase small text-muted py-3">Total Contas de Consumo</td>
+                    <td id="dash-tfoot-prev" class="text-end py-3">R$ 0,00</td>
+                    <td id="dash-tfoot-curr" class="text-end py-3">R$ 0,00</td>
+                    <td id="dash-tfoot-diff" class="text-end py-3">R$ 0,00</td>
+                    <td id="dash-tfoot-pct" class="text-end pe-3 py-3">0,0%</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </section>
+        </div>
 
       </main>
 
@@ -448,8 +581,9 @@
               </div>
               <div class="col-12 col-md-5">
                 <label for="bill-category" class="form-label small fw-semibold">Categoria *</label>
-                <input type="text" class="form-control" id="bill-category" list="category-suggestions" required placeholder="Ex.: Educação / Família" />
+                <input type="text" class="form-control" id="bill-category" list="category-suggestions" required placeholder="Ex.: Consumo (Energia / Água / Gás)" oninput="handleBillCategoryInput()" />
                 <datalist id="category-suggestions">
+                  <option value="Consumo (Energia / Água / Gás)"></option>
                   <option value="Moradia"></option>
                   <option value="Moradia / Utilidades"></option>
                   <option value="Educação / Família"></option>
@@ -463,109 +597,110 @@
               </div>
             </div>
 
-            <div class="row g-3 mb-3">
-              <div class="col-12 col-sm-4">
-                <label for="bill-due-day" class="form-label small fw-semibold">Dia Vencimento (1-31)</label>
-                <input type="number" class="form-control" id="bill-due-day" min="1" max="31" placeholder="Ex.: 5" oninput="updateBillModalPreview()" />
+            <div class="mb-3">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" id="bill-is-consumption">
+                <label class="form-check-label small fw-semibold text-dark" for="bill-is-consumption">
+                  Classificar como Conta de Consumo (monitorar percentual de aumento no Dashboard)
+                </label>
               </div>
+            </div>
 
-              <div class="col-12 col-sm-4">
-                <label for="bill-rule" class="form-label small fw-semibold">Tipo / Recorrência</label>
+            <div class="row g-3 mb-3">
+              <div class="col-12 col-md-4">
+                <label for="bill-due-day" class="form-label small fw-semibold">Dia de Vencimento</label>
+                <input type="text" inputmode="numeric" class="form-control" id="bill-due-day" maxlength="2" placeholder="Ex.: 5 (vazio = eventual)" oninput="sanitizeIntegerInput(this, 1, 31); updateBillModalPreview()" />
+              </div>
+              <div class="col-12 col-md-8">
+                <label for="bill-rule" class="form-label small fw-semibold">Regra de Recorrência / Rateio</label>
                 <select class="form-select" id="bill-rule" onchange="updateBillModalPreview()">
-                  <option value="mensal">Mensal (Valor integral)</option>
-                  <option value="split50">Rateio 50% (Metade do boleto)</option>
-                  <option value="composto_aluguel">Composto no Aluguel</option>
-                  <option value="eventual">Eventual (Não todo mês)</option>
+                  <option value="mensal">Mensal Padrão (soma integral)</option>
+                  <option value="split50">Rateio 50% (informa total, paga metade)</option>
+                  <option value="composto_aluguel">Composto no Aluguel (não duplica soma)</option>
+                  <option value="eventual">Eventual (não ocorre todo mês)</option>
                 </select>
               </div>
-
-              <div class="col-12 col-sm-4">
-                <label for="bill-full-amount" id="bill-full-amount-label" class="form-label small fw-semibold">Valor Cheio / Integral (R$)</label>
-                <div class="input-group">
-                  <span class="input-group-text">R$</span>
-                  <input type="text" inputmode="decimal" class="form-control fw-semibold" id="bill-full-amount" placeholder="0,00" oninput="updateBillModalPreview()" />
-                </div>
-              </div>
             </div>
 
-            <div class="card bg-light border-secondary-subtle rounded-3 mb-3">
-              <div class="card-body p-3">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                  <span class="fw-bold small text-emerald d-flex align-items-center gap-1">
-                    <i class="bi bi-percent"></i>
-                    <span>Configuração de Desconto</span>
-                  </span>
-                  <span id="modal-discount-status-pill" class="badge bg-secondary-subtle text-secondary-emphasis">Sem desconto</span>
+            <div id="modal-due-rollover-alert" class="alert alert-info py-2 px-3 small d-none mb-3"></div>
+
+            <!-- Bloco de Valor Cheio e Desconto -->
+            <div class="card bg-light border-0 rounded-3 p-3 mb-3">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="fw-bold small text-uppercase text-emerald">Valor Cheio & Desconto</span>
+                <span id="modal-discount-status-pill" class="badge bg-secondary-subtle text-secondary-emphasis">Sem desconto</span>
+              </div>
+
+              <div class="row g-2 mb-3">
+                <div class="col-12 col-md-4">
+                  <label for="bill-full-amount" id="bill-full-amount-label" class="form-label small fw-semibold">Valor Cheio / Integral (R$)</label>
+                  <input type="text" inputmode="decimal" class="form-control" id="bill-full-amount" placeholder="0,00" oninput="sanitizeDecimalInput(this); updateBillModalPreview()" onblur="formatDecimalInputOnBlur(this)" />
                 </div>
-
-                <div class="row g-2">
-                  <div class="col-12 col-md-4">
-                    <label for="bill-discount-type" class="form-label small fw-semibold mb-1">Tipo de Desconto</label>
-                    <select class="form-select form-select-sm" id="bill-discount-type" onchange="updateBillModalPreview()">
-                      <option value="none">Sem desconto</option>
-                      <option value="percent">Percentual (%)</option>
-                      <option value="fixed">Valor Fixo (R$)</option>
-                    </select>
+                <div class="col-12 col-md-4">
+                  <label for="bill-discount-type" class="form-label small fw-semibold">Tipo de Desconto</label>
+                  <select class="form-select" id="bill-discount-type" onchange="updateBillModalPreview()">
+                    <option value="none">Sem desconto</option>
+                    <option value="percent">Percentual (%)</option>
+                    <option value="fixed">Valor Fixo (R$)</option>
+                  </select>
+                </div>
+                <div class="col-12 col-md-4" id="discount-value-col">
+                  <label for="bill-discount-value" id="bill-discount-value-label" class="form-label small fw-semibold">Desconto</label>
+                  <div class="input-group">
+                    <span class="input-group-text" id="bill-discount-prefix">%</span>
+                    <input type="text" inputmode="decimal" class="form-control" id="bill-discount-value" placeholder="0" oninput="sanitizeDecimalInput(this); updateBillModalPreview()" onblur="formatDecimalInputOnBlur(this)" />
                   </div>
+                </div>
+              </div>
 
-                  <div class="col-12 col-md-3" id="discount-value-col">
-                    <label for="bill-discount-value" id="bill-discount-value-label" class="form-label small fw-semibold mb-1">Valor (%)</label>
-                    <div class="input-group input-group-sm">
-                      <span class="input-group-text" id="bill-discount-prefix">%</span>
-                      <input type="text" inputmode="decimal" class="form-control fw-semibold" id="bill-discount-value" placeholder="0" oninput="updateBillModalPreview()" />
+              <div class="row g-2 align-items-center">
+                <div class="col-12 col-md-6" id="discount-condition-col">
+                  <label for="bill-discount-condition" class="form-label small fw-semibold">Requisito para Desconto</label>
+                  <select class="form-select form-select-sm" id="bill-discount-condition" onchange="updateBillModalPreview()">
+                    <option value="unconditional">Sem requisito (sempre aplicado)</option>
+                    <option value="until_due">Apenas se pagar até o vencimento</option>
+                  </select>
+                </div>
+                <div class="col-12 col-md-6">
+                  <div class="bg-white rounded-3 p-2 border small">
+                    <div class="d-flex justify-content-between text-muted">
+                      <span>Base considerada:</span>
+                      <strong id="preview-base-val">R$ 0,00</strong>
+                    </div>
+                    <div class="d-flex justify-content-between text-success">
+                      <span>Desconto aplicado:</span>
+                      <strong id="preview-discount-val">- R$ 0,00</strong>
+                    </div>
+                    <div class="d-flex justify-content-between border-top pt-1 mt-1 text-dark">
+                      <span>Valor Final a Pagar:</span>
+                      <strong id="preview-final-val" class="text-emerald">R$ 0,00</strong>
                     </div>
                   </div>
-
-                  <div class="col-12 col-md-5" id="discount-condition-col">
-                    <label for="bill-discount-condition" class="form-label small fw-semibold mb-1">Requisito / Condição</label>
-                    <select class="form-select form-select-sm" id="bill-discount-condition" onchange="updateBillModalPreview()">
-                      <option value="unconditional">Sem requisito (sempre aplicado)</option>
-                      <option value="until_due">Apenas se pagar até o vencimento</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div id="modal-due-rollover-alert" class="alert alert-info py-2 px-3 mt-2 mb-0 small d-none"></div>
-
-                <div class="mt-3 pt-2 border-top d-flex flex-wrap align-items-center justify-content-between gap-2 small">
-                  <div>
-                    <span class="text-muted">Base:</span> <strong id="preview-base-val">R$ 0,00</strong>
-                    <span class="mx-1 text-muted">|</span>
-                    <span class="text-muted">Desconto:</span> <strong id="preview-discount-val" class="text-success">- R$ 0,00</strong>
-                  </div>
-                  <div class="bg-white px-2 py-1 rounded-2 border">
-                    <span class="text-muted me-1">Valor Final a Pagar:</span>
-                    <strong id="preview-final-val" class="text-emerald fs-6">R$ 0,00</strong>
-                  </div>
                 </div>
               </div>
             </div>
 
-            <div class="row g-3 align-items-end mb-3">
-              <div class="col-12 col-sm-4">
-                <div class="form-check form-switch mb-2">
+            <!-- Status de Pagamento -->
+            <div class="row g-3 mb-3 align-items-end">
+              <div class="col-12 col-md-4">
+                <div class="form-check form-switch pb-1">
                   <input class="form-check-input" type="checkbox" role="switch" id="bill-is-paid" onchange="handleModalPaidToggle()">
-                  <label class="form-check-label fw-semibold small" for="bill-is-paid">Conta já está paga</label>
+                  <label class="form-check-label small fw-bold text-dark" for="bill-is-paid">Conta já paga</label>
                 </div>
               </div>
-
-              <div class="col-12 col-sm-4">
-                <label for="bill-paid-date" class="form-label small fw-semibold">Data Efetiva do Pagamento</label>
+              <div class="col-6 col-md-4">
+                <label for="bill-paid-date" class="form-label small fw-semibold">Data Pagamento</label>
                 <input type="date" class="form-control form-control-sm" id="bill-paid-date" onchange="updateBillModalPreview()" />
               </div>
-
-              <div class="col-12 col-sm-4">
-                <label for="bill-paid-amount" class="form-label small fw-semibold">Valor Efetivamente Pago (R$)</label>
-                <div class="input-group input-group-sm">
-                  <span class="input-group-text">R$</span>
-                  <input type="text" inputmode="decimal" class="form-control fw-semibold" id="bill-paid-amount" placeholder="0,00" />
-                </div>
+              <div class="col-6 col-md-4">
+                <label for="bill-paid-amount" class="form-label small fw-semibold">Valor Pago (R$)</label>
+                <input type="text" inputmode="decimal" class="form-control form-control-sm" id="bill-paid-amount" placeholder="0,00" oninput="sanitizeDecimalInput(this)" onblur="formatDecimalInputOnBlur(this)" />
               </div>
             </div>
 
             <div>
               <label for="bill-notes" class="form-label small fw-semibold">Observações</label>
-              <input type="text" class="form-control form-control-sm" id="bill-notes" placeholder="Ex.: Bolsa/desconto pontualidade até dia 05, incluso no aluguel..." />
+              <input type="text" class="form-control" id="bill-notes" placeholder="Ex.: Boleto enviado por e-mail, débito automático..." />
             </div>
           </div>
 
@@ -579,66 +714,63 @@
   </div>
 
   <!-- ======================================================================= -->
-  <!-- MODAL 2: ADICIONAR / EDITAR STREAMING (COM PARCELAS / MESES)            -->
+  <!-- MODAL 2: ADICIONAR / EDITAR STREAMING                                   -->
   <!-- ======================================================================= -->
-  <div class="modal fade" id="modal-streaming" tabindex="-1" aria-labelledby="modal-streaming-title" aria-hidden="true">
+  <div class="modal fade" id="modal-streaming" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content border-0 shadow-lg rounded-4">
-        <div class="modal-header streaming-header text-white px-4 py-3">
+        <div class="modal-header bg-light border-bottom px-4 py-3">
           <h5 class="modal-title fw-bold" id="modal-streaming-title">Novo Plano de Streaming</h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
         </div>
-
         <form id="form-streaming" onsubmit="saveStreamingForm(event)">
           <div class="modal-body p-3 p-md-4">
             <input type="hidden" id="streaming-id" />
-
             <div class="mb-3">
-              <label for="streaming-name" class="form-label small fw-semibold">Serviço / Assinatura *</label>
-              <input type="text" class="form-control" id="streaming-name" required placeholder="Ex.: Spotify, Netflix, Amazon Prime..." />
+              <label for="streaming-name" class="form-label small fw-semibold">Nome do Serviço / Assinatura *</label>
+              <input type="text" class="form-control" id="streaming-name" required placeholder="Ex.: Spotify, Amazon Prime, Premiere..." />
             </div>
-
             <div class="row g-3 mb-3">
               <div class="col-12 col-sm-6">
-                <label for="streaming-card" class="form-label small fw-semibold">Cartão de Cobrança</label>
-                <select class="form-select" id="streaming-card">
-                  <option value="Visa">Cartão Visa</option>
-                  <option value="Master">Cartão Master</option>
-                  <option value="Amazon">Cartão Amazon</option>
-                  <option value="Mercado Pago">Cartão Mercado Pago</option>
-                  <option value="Outro">Outro Cartão</option>
-                </select>
+                <label for="streaming-card" class="form-label small fw-semibold">Cartão Utilizado</label>
+                <input type="text" class="form-control" id="streaming-card" list="card-suggestions" placeholder="Ex.: Visa, Master..." />
+                <datalist id="card-suggestions">
+                  <option value="Visa"></option>
+                  <option value="Master"></option>
+                  <option value="Amazon"></option>
+                  <option value="Mercado Pago"></option>
+                </datalist>
               </div>
               <div class="col-12 col-sm-6">
-                <label for="streaming-amount" class="form-label small fw-semibold">Valor Mensal / Parcela (R$)</label>
-                <div class="input-group">
-                  <span class="input-group-text">R$</span>
-                  <input type="number" step="0.01" min="0" class="form-control fw-semibold" id="streaming-amount" required placeholder="0,00" />
-                </div>
+                <label for="streaming-amount" class="form-label small fw-semibold">Valor Mensal (R$) *</label>
+                <input type="text" inputmode="decimal" class="form-control" id="streaming-amount" required placeholder="0,00" oninput="sanitizeDecimalInput(this)" onblur="formatDecimalInputOnBlur(this)" />
               </div>
             </div>
-
-            <div class="card bg-light border-0 rounded-3 p-3 mb-3">
-              <div class="fw-semibold small text-dark mb-2">Duração / Parcelas da Assinatura</div>
-              <div class="row g-2">
-                <div class="col-12 col-sm-6">
-                  <label for="streaming-total-months" class="form-label small text-muted mb-1">Nº de Meses / Parcelas</label>
-                  <input type="number" min="0" max="120" class="form-control form-control-sm" id="streaming-total-months" placeholder="0 = Recorrente contínuo" />
-                </div>
-                <div class="col-12 col-sm-6">
-                  <label for="streaming-current-installment" class="form-label small text-muted mb-1">Parcela Atual (opcional)</label>
-                  <input type="number" min="1" max="120" class="form-control form-control-sm" id="streaming-current-installment" placeholder="Ex.: 1" />
-                </div>
+            <div class="row g-3 mb-3">
+              <div class="col-6">
+                <label for="streaming-total-months" class="form-label small fw-semibold">Qtd. Meses / Parcelas</label>
+                <input type="text" inputmode="numeric" maxlength="3" class="form-control" id="streaming-total-months" placeholder="0 = recorrente" oninput="sanitizeIntegerInput(this, 0, 120)" />
               </div>
-              <div class="form-text mt-1">Informe o total de meses (ex.: plano anual em 12x) ou deixe 0 para cobrança recorrente mensal.</div>
+              <div class="col-6">
+                <label for="streaming-current-installment" class="form-label small fw-semibold">Parcela Atual</label>
+                <input type="text" inputmode="numeric" maxlength="3" class="form-control" id="streaming-current-installment" placeholder="1" oninput="sanitizeIntegerInput(this, 1, 120)" />
+              </div>
             </div>
-
+            <div class="row g-3 mb-3">
+              <div class="col-6">
+                <label for="streaming-total-months" class="form-label small fw-semibold">Qtd. Meses / Parcelas</label>
+                <input type="number" min="0" max="120" class="form-control" id="streaming-total-months" placeholder="0 = recorrente" />
+              </div>
+              <div class="col-6">
+                <label for="streaming-current-installment" class="form-label small fw-semibold">Parcela Atual</label>
+                <input type="number" min="1" max="120" class="form-control" id="streaming-current-installment" placeholder="1" />
+              </div>
+            </div>
             <div class="form-check form-switch">
-              <input class="form-check-input" type="checkbox" role="switch" id="streaming-active" checked />
+              <input class="form-check-input" type="checkbox" role="switch" id="streaming-active" checked>
               <label class="form-check-label small fw-semibold" for="streaming-active">Assinatura ativa neste mês</label>
             </div>
           </div>
-
           <div class="modal-footer bg-light px-4 py-3">
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
             <button type="submit" class="btn btn-primary fw-semibold px-4">Salvar Assinatura</button>
@@ -654,20 +786,16 @@
   <div class="modal fade" id="modal-new-month" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content border-0 shadow-lg rounded-4">
-        <div class="modal-header bg-turquesa text-white px-4 py-3">
-          <h5 class="modal-title fw-bold d-flex align-items-center gap-2">
-            <i class="bi bi-calendar-plus"></i>
-            <span>Criar Novo Mês</span>
-          </h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        <div class="modal-header bg-light border-bottom px-4 py-3">
+          <h5 class="modal-title fw-bold">Abrir Novo Mês</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
         </div>
-
-        <form onsubmit="createNewMonth(event)">
+        <form id="form-new-month" onsubmit="createNewMonth(event)">
           <div class="modal-body p-3 p-md-4">
             <div class="row g-3 mb-3">
               <div class="col-7">
                 <label for="new-month-name" class="form-label small fw-semibold">Mês</label>
-                <select id="new-month-name" class="form-select">
+                <select class="form-select" id="new-month-name">
                   <option value="01">Janeiro</option>
                   <option value="02">Fevereiro</option>
                   <option value="03">Março</option>
@@ -684,26 +812,22 @@
               </div>
               <div class="col-5">
                 <label for="new-month-year" class="form-label small fw-semibold">Ano</label>
-                <input type="number" id="new-month-year" class="form-control" min="2024" max="2045" value="2027" required />
+                <input type="text" inputmode="numeric" maxlength="4" class="form-control" id="new-month-year" value="2027" required oninput="sanitizeIntegerInput(this, 2000, 2099)" />
               </div>
             </div>
-
-            <div class="card bg-light border-0 rounded-3 p-3 small">
-              <div class="form-check mb-2">
-                <input class="form-check-input" type="checkbox" id="new-month-keep-values" checked />
-                <label class="form-check-label" for="new-month-keep-values">
-                  <strong>Manter valores previstos, ordem e regras de desconto</strong> do mês atual como base (avança automaticamente parcelas de streaming).
-                </label>
-              </div>
-              <div class="form-check">
-                <input class="form-check-input" type="checkbox" id="new-month-close-previous" checked />
-                <label class="form-check-label" for="new-month-close-previous">
-                  <strong>Fechar o mês atual</strong> automaticamente ao iniciar o novo ciclo.
-                </label>
-              </div>
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" id="new-month-keep-values" checked>
+              <label class="form-check-label small" for="new-month-keep-values">
+                Manter valores cheios e regras de desconto do mês atual como base
+              </label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="new-month-close-previous" checked>
+              <label class="form-check-label small" for="new-month-close-previous">
+                Fechar automaticamente o mês atual como histórico
+              </label>
             </div>
           </div>
-
           <div class="modal-footer bg-light px-4 py-3">
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
             <button type="submit" class="btn btn-emerald fw-semibold px-4">Criar Mês</button>
@@ -904,7 +1028,7 @@ function doPost(e) {
 
   <!-- Bootstrap 5.3 JS Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <!-- Lógica da Aplicação -->
-  <script src="./app.js"></script>
+  <!-- Lógica da Aplicação conectada -->
+  <script src="app.js"></script>
 </body>
 </html>
