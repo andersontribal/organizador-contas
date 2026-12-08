@@ -8,6 +8,7 @@ const LEGACY_STORAGE_KEYS = [
   'organizador_contas_app_v1',
   'organizador_contas_v1'
 ];
+const LEGACY_SHEETS_URL_KEY = 'organizador_contas_sheets_webhook_v1';
 
 const MONTH_NAMES_PT = {
   '01': 'Janeiro', '02': 'Fevereiro', '03': 'Março', '04': 'Abril',
@@ -25,6 +26,9 @@ let currentSort = { field: 'manual', dir: 'asc' };
 let draggedBillId = null;
 let chartMonthlyInstance = null;
 let chartCategoryInstance = null;
+let cloudSyncTimer = null;
+let secretStatusTapCount = 0;
+let secretStatusTapTimer = null;
 
 function generateId() {
   return 'id_' + Math.random().toString(36).substring(2, 10) + '_' + Date.now().toString(36);
@@ -437,10 +441,239 @@ function saveState() {
     console.error('Erro ao salvar no localStorage:', err);
     showToast('Não foi possível salvar os dados localmente no navegador.', 'danger');
   }
+  scheduleCloudBackup();
 }
 
 // =========================================================================
-// 4. BACKUP MANUAL (JSON) PARA SEGURANÇA ADICIONAL
+// 4. SINCRONIZAÇÃO AUTOMÁTICA & RESTAURAÇÃO COM GOOGLE SHEETS
+// =========================================================================
+function getActiveWebhookUrl() {
+  if (window.LOCAL_APP_CONFIG && window.LOCAL_APP_CONFIG.webhookUrl) {
+    return String(window.LOCAL_APP_CONFIG.webhookUrl).trim();
+  }
+  if (appState && appState.webhookUrl) {
+    return String(appState.webhookUrl).trim();
+  }
+  try {
+    return String(localStorage.getItem(LEGACY_SHEETS_URL_KEY) || '').trim();
+  } catch (_) {
+    return '';
+  }
+}
+
+function getActiveApiToken() {
+  if (window.LOCAL_APP_CONFIG && window.LOCAL_APP_CONFIG.apiToken) {
+    return String(window.LOCAL_APP_CONFIG.apiToken).trim();
+  }
+  return (appState && appState.apiToken) ? String(appState.apiToken).trim() : '';
+}
+
+function scheduleCloudBackup() {
+  const url = getActiveWebhookUrl();
+  if (!url) return;
+
+  if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(() => {
+    syncCurrentMonthToSheets(true);
+  }, 1500);
+}
+
+function buildSheetsPayload(month) {
+  return {
+    action: 'sync',
+    token: getActiveApiToken(),
+    month: month.label,
+    monthKey: month.key,
+    closed: Boolean(month.closed),
+    fullStateBackup: appState,
+    bills: (month.bills || []).map(b => {
+      const fin = calculateBillFinancials(b, month.key);
+      return {
+        paid: Boolean(b.isPaid),
+        dueDay: b.dueDay || '',
+        paidDate: b.paidDate || '',
+        name: b.name,
+        category: b.category,
+        rule: b.rule,
+        fullAmount: fin.baseBeforeDiscount,
+        discountAmount: fin.discountAmount,
+        discountType: b.discountType,
+        discountValue: b.discountValue,
+        discountCondition: b.discountCondition,
+        effectiveAmount: fin.finalAmount,
+        paidAmount: b.isPaid ? Number(b.paidAmount || fin.finalAmount) : 0,
+        notes: b.notes || ''
+      };
+    }),
+    streamings: (month.streamings || []).map(s => ({
+      active: Boolean(s.active),
+      name: s.name,
+      card: s.card,
+      amount: Number(s.amount || 0),
+      installmentLabel: Number(s.totalMonths || 0) > 0
+        ? `${s.currentInstallment || 1}/${s.totalMonths}`
+        : 'Recorrente'
+    }))
+  };
+}
+
+async function syncCurrentMonthToSheets(silent = false) {
+  const url = getActiveWebhookUrl();
+  if (!url) {
+    if (!silent) showToast('Configure primeiro a URL do Google Apps Script.', 'warning');
+    return;
+  }
+
+  const month = getCurrentMonth();
+  if (!month) return;
+
+  try {
+    const payload = buildSheetsPayload(month);
+    await fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+
+    if (!silent) {
+      showToast(`Dados de ${month.label} enviados ao Google Sheets.`, 'success');
+    }
+  } catch (err) {
+    console.error('Erro na sincronização com Google Sheets:', err);
+    if (!silent) {
+      showToast('Falha ao enviar dados para o Google Sheets.', 'danger');
+    }
+  }
+}
+
+async function restoreAllFromGoogleSheets(silent = false) {
+  const url = getActiveWebhookUrl();
+  if (!url) {
+    if (!silent) showToast('Informe a URL do Web App antes de restaurar.', 'warning');
+    return false;
+  }
+
+  try {
+    const tokenParam = getActiveApiToken() ? `&token=${encodeURIComponent(getActiveApiToken())}` : '';
+    const res = await fetch(`${url}?action=backup_read${tokenParam}`);
+    const data = await res.json();
+
+    if (data && data.status === 'ok' && data.state) {
+      const migrated = migrateLegacyState(data.state);
+      if (migrated) {
+        migrated.webhookUrl = url;
+        migrated.apiToken = getActiveApiToken();
+        appState = migrated;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        renderApp();
+        if (!silent) showToast('Histórico restaurado do Google Sheets com sucesso.', 'success');
+        return true;
+      }
+    }
+
+    if (!silent) {
+      showToast(data && data.message ? data.message : 'Nenhum backup encontrado na planilha.', 'warning');
+    }
+    return false;
+  } catch (err) {
+    console.error('Erro ao restaurar do Google Sheets:', err);
+    if (!silent) {
+      showToast('Não foi possível ler o backup do Google Sheets.', 'danger');
+    }
+    return false;
+  }
+}
+
+function openPrivateSheetsModal() {
+  const urlInput = document.getElementById('sheets-webhook-url');
+  const sheetLinkInput = document.getElementById('sheets-spreadsheet-url');
+  const openBtn = document.getElementById('sheets-open-link');
+  if (urlInput) urlInput.value = getActiveWebhookUrl();
+  if (sheetLinkInput) sheetLinkInput.value = appState.sheetsUrl || '';
+  if (openBtn && appState.sheetsUrl) openBtn.href = appState.sheetsUrl;
+  const modalEl = document.getElementById('modal-sheets');
+  if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).show();
+}
+
+function saveSpreadsheetUrl() {
+  const val = (document.getElementById('sheets-spreadsheet-url')?.value || '').trim();
+  appState.sheetsUrl = val;
+  const openBtn = document.getElementById('sheets-open-link');
+  if (openBtn && val) openBtn.href = val;
+  saveState();
+  showToast('Link da planilha salvo localmente.', 'success');
+}
+
+function saveWebhookUrl() {
+  const val = (document.getElementById('sheets-webhook-url')?.value || '').trim();
+  appState.webhookUrl = val;
+  try {
+    if (val) localStorage.setItem(LEGACY_SHEETS_URL_KEY, val);
+    else localStorage.removeItem(LEGACY_SHEETS_URL_KEY);
+  } catch (_) {}
+  saveState();
+  showToast('URL do Google Apps Script salva. Backup automático ativado.', 'success');
+}
+
+async function testSheetsConnection() {
+  const url = (document.getElementById('sheets-webhook-url')?.value || '').trim() || getActiveWebhookUrl();
+  const feedback = document.getElementById('sheets-connection-feedback');
+  if (!url) {
+    showToast('Cole a URL /exec do Apps Script antes de testar.', 'warning');
+    return;
+  }
+
+  try {
+    const res = await fetch(`${url}?action=list`);
+    const data = await res.json();
+    if (feedback) {
+      feedback.className = 'alert alert-success mb-3';
+      feedback.textContent = `Conectado à planilha "${data.spreadsheetName || 'Google Sheets'}". Abas encontradas: ${(data.sheets || []).join(', ') || 'nenhuma'}.`;
+      feedback.classList.remove('d-none');
+    }
+  } catch (err) {
+    if (feedback) {
+      feedback.className = 'alert alert-danger mb-3';
+      feedback.textContent = 'Não foi possível validar via GET. Verifique se a implantação está publicada para "Qualquer pessoa".';
+      feedback.classList.remove('d-none');
+    }
+  }
+}
+
+function copyAppsScriptCode() {
+  const pre = document.getElementById('apps-script-code');
+  if (!pre) return;
+  navigator.clipboard.writeText(pre.textContent).then(() => {
+    showToast('Código Apps Script copiado.', 'success');
+  });
+}
+
+function copySheetTSV() {
+  const m = getCurrentMonth();
+  const rows = buildMonthExportRows(m);
+  const header = ['Pago', 'Vencimento', 'Data Pgto', 'Conta', 'Categoria', 'Valor Cheio', 'Desconto', 'Valor Final', 'Status'].join('\t');
+  const body = rows.map(r => [r.Pago, r.Vencimento, r.DataPgto, r.Conta, r.Categoria, r.ValorCheio, r.Desconto, r.ValorFinal, r.Status].join('\t')).join('\n');
+  navigator.clipboard.writeText(`${header}\n${body}`).then(() => {
+    showToast('Tabela copiada para colar no Google Sheets.', 'success');
+  });
+}
+
+function handleSecretStatusTap() {
+  secretStatusTapCount++;
+  if (secretStatusTapTimer) clearTimeout(secretStatusTapTimer);
+  secretStatusTapTimer = setTimeout(() => {
+    secretStatusTapCount = 0;
+  }, 1500);
+
+  if (secretStatusTapCount >= 5) {
+    secretStatusTapCount = 0;
+    openPrivateSheetsModal();
+  }
+}
+
+// =========================================================================
+// 4B. BACKUP MANUAL (JSON) PARA SEGURANÇA ADICIONAL
 // =========================================================================
 function exportBackupJSON() {
   try {
@@ -2552,8 +2785,27 @@ function showToast(message, variant = 'dark') {
 // =========================================================================
 // 16. INICIALIZAÇÃO
 // =========================================================================
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    openPrivateSheetsModal();
+  }
+});
+
+document.addEventListener('DOMContentLoaded', async () => {
+  const hadLocalData = Boolean(localStorage.getItem(STORAGE_KEY));
   appState = loadState();
+
+  const savedLegacyWebhook = localStorage.getItem(LEGACY_SHEETS_URL_KEY);
+  if (savedLegacyWebhook && !appState.webhookUrl) {
+    appState.webhookUrl = savedLegacyWebhook;
+  }
+
   saveState();
   renderApp();
+
+  // Se o navegador iniciou zerado mas há URL do Google Sheets configurada, restaura automaticamente
+  if (!hadLocalData && getActiveWebhookUrl()) {
+    await restoreAllFromGoogleSheets(true);
+  }
 });
